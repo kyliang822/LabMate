@@ -16,7 +16,7 @@ PROTECTED = [
 ]
 
 
-def send(base_url, method, path, headers=None, data=None):
+def send(base_url, method, path, headers=None, data=None, *, binary=False):
     request = urllib.request.Request(base_url.rstrip('/') + path, method=method, headers=headers or {}, data=data)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
     try:
@@ -24,7 +24,8 @@ def send(base_url, method, path, headers=None, data=None):
     except urllib.error.HTTPError as exc:
         response = exc
     with response:
-        return response.code, json.loads(response.read())
+        body = response.read()
+        return response.code, body if binary and response.code == 200 else json.loads(body)
 
 
 def probe(base_url, identities=None):

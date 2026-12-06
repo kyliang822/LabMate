@@ -14,13 +14,13 @@ def verify(base, credentials):
     tokens, results = {}, []
     def check(name, passed, actual):
         results.append({'check': name, 'result': 'green' if passed else 'red', 'actual': actual})
-    def call(name, method, path, body=None, key=None):
+    def call(name, method, path, body=None, key=None, *, binary=False):
         headers = {'Authorization': 'Bearer ' + tokens[name]}
         if key:
             headers['Idempotency-Key'] = key
         if body is not None:
             headers['Content-Type'] = 'application/json'
-        return send(base, method, '/api/v1' + path, headers, json.dumps(body).encode() if body is not None else None)
+        return send(base, method, '/api/v1' + path, headers, json.dumps(body).encode() if body is not None else None, binary=binary)
     for name, identity in credentials['actors'].items():
         status, body = send(base, 'POST', '/api/v1/auth/login', {'Content-Type': 'application/json'}, json.dumps(identity).encode())
         check('login-' + name, status == 200 and bool(body.get('access_token')), {'http_status': status})
@@ -33,8 +33,9 @@ def verify(base, credentials):
     # No raw passwords, tokens, document content or full prompt in evidence.
     query = 'scope' + uuid.uuid4().hex
     boundary = 'labmate-' + uuid.uuid4().hex
+    original = f'Fictional device evidence {query}'.encode()
     data = (f'--{boundary}\r\nContent-Disposition: form-data; name="file"; filename="isolation.txt"\r\n'
-            f'Content-Type: text/plain\r\n\r\nFictional device evidence {query}\r\n--{boundary}--\r\n').encode()
+            f'Content-Type: text/plain\r\n\r\n').encode() + original + f'\r\n--{boundary}--\r\n'.encode()
     status, body = send(base, 'POST', '/api/v1/materials', {
         'Authorization': 'Bearer ' + tokens['adminA'], 'Idempotency-Key': str(uuid.uuid4()),
         'Content-Type': 'multipart/form-data; boundary=' + boundary}, data)
@@ -50,13 +51,29 @@ def verify(base, credentials):
     check('upload-ready', task.get('status') == 'ready', {'task_id': task_id, 'status': task.get('status'), 'error_code': task.get('error_code')})
     if task.get('status') != 'ready':
         return results
+    authorized_hit = None
     for name in ('userA1', 'userB1', 'adminB'):
         status, body = call(name, 'GET', '/search?q=' + query)
         hits = body.get('items', [])
         valid = status == 200 and (len(hits) == 1 if name == 'userA1' else len(hits) == 0)
         if name == 'userA1':
             valid = valid and str(hits[0]['material_id']) == task['material_id']
+            if valid:
+                authorized_hit = hits[0]
         check('SEC-02-search-' + name, valid, {'http_status': status, 'result_count': len(hits)})
+    if authorized_hit:
+        material_id = task['material_id']
+        version = authorized_hit['version']
+        path = f'/materials/{material_id}/versions/{version}/original'
+        status, downloaded = call('userA1', 'GET', path, binary=True)
+        matches = downloaded == original
+        check('SEC-02-original-same-lab', status == 200 and matches,
+              {'material_id': material_id, 'version': version, 'http_status': status, 'bytes_match': matches})
+        for name in ('userB1', 'adminB'):
+            status, denial = call(name, 'GET', path, binary=True)
+            code = denial.get('code') if isinstance(denial, dict) else None
+            check('SEC-02-original-' + name, status == 404 and code == 'not_found',
+                  {'material_id': material_id, 'version': version, 'http_status': status, 'code': code})
     _, config = call('adminA', 'GET', '/ai-config')
     with connect() as db:
         baseline_count = db.execute('SELECT count(*) AS n FROM ai_config_audit').fetchone()['n']
@@ -95,14 +112,15 @@ def main():
     parser.add_argument('--credentials', default='/tmp/lesson08-login.json')
     parser.add_argument('--base-url', default='http://127.0.0.1:8000')
     parser.add_argument('--output', default='/tmp/lesson08-closeout-results.json')
+    parser.add_argument('--commit', help='Commit SHA verified by the invoking environment')
     args = parser.parse_args()
     output = Path(args.output)
     if output.exists():
         raise SystemExit('Evidence exists; choose a new --output rather than overwrite.')
     try:
         results = verify(args.base_url, json.loads(Path(args.credentials).read_text(encoding='utf-8')))
-        green = bool(results) and len(results) >= 18 and all(r['result'] == 'green' for r in results)
-        report = {'results': results, 'all_checks_green': green,
+        green = bool(results) and len(results) >= 21 and all(r['result'] == 'green' for r in results)
+        report = {'commit': args.commit, 'results': results, 'all_checks_green': green,
                   'note': 'Live HTTP/DB evidence; skill is source retrieval, no LLM generation. Peer signature remains human.',
                   'source_sha256': hashlib.sha256(Path('backend/app/lesson08_service.py').read_bytes()).hexdigest()}
         output.write_text(json.dumps(report, ensure_ascii=False, indent=2, default=str), encoding='utf-8')

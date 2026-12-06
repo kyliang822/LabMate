@@ -46,14 +46,22 @@ def test_real_login_signature_and_config_permissions(setup):
 
 
 def test_search_scopes_and_real_skill_log(setup, monkeypatch):
-    _, _, _, users = setup
+    tokens, _, _, users = setup
     with connect() as db:
         a = db.execute('SELECT * FROM app_users WHERE id=%s', (users[0],)).fetchone()
         b = db.execute('SELECT * FROM app_users WHERE id=%s', (users[1],)).fetchone()
     monkeypatch.setattr(tasks, 'embed_chunks', lambda chunks: ('test-only', 2, [[1., 0.] for _ in chunks]))
     task = submit(a, None, str(uuid.uuid4()), b'fictional-search-marker', '.txt', uuid.uuid4())
     assert tasks.process_material(task) == 'ready'
-    assert len(s.search(a, 'fictional-search-marker')) == 1
+    hits = s.search(a, 'fictional-search-marker')
+    assert len(hits) == 1
+    hit = hits[0]
+    path = f"/api/v1/materials/{hit['material_id']}/versions/{hit['version']}/original"
+    with TestClient(app) as client:
+        allowed = client.get(path, headers={'Authorization': 'Bearer ' + tokens[0]})
+        denied = client.get(path, headers={'Authorization': 'Bearer ' + tokens[1]})
+    assert allowed.status_code == 200 and allowed.content == b'fictional-search-marker'
+    assert denied.status_code == 404 and denied.json()['code'] == 'not_found'
     assert s.search(b, 'fictional-search-marker') == []
     # SQL wildcard characters are literal, not unrestricted search instructions.
     assert s.search(a, '%') == []
