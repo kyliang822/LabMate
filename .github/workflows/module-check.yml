@@ -13,7 +13,25 @@ jobs:
       - run: pip install -r requirements-dev.txt
       - run: npm ci --prefix web
       - run: make check-local
-      - name: Save security baseline (findings keep this check red)
+      - name: Capture API runtime logs for secret scanning
+        shell: bash
+        run: |
+          set -eu
+          mkdir -p reports/runtime-logs
+          python -m uvicorn backend.app.main:app --host 127.0.0.1 --port 8000 > reports/runtime-logs/ci-api.log 2>&1 &
+          api_pid=$!
+          trap 'kill "$api_pid" 2>/dev/null || true; wait "$api_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do
+            kill -0 "$api_pid"
+            status=$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8000/api/v1/tasks) || status=000
+            if [ "$status" = 401 ]; then
+              exit 0
+            fi
+            sleep 1
+          done
+          echo "::error::API smoke check did not return HTTP 401"
+          exit 1
+      - name: Run dependency and secret checks
         run: make check-security
       - uses: actions/upload-artifact@v4
         if: always()
