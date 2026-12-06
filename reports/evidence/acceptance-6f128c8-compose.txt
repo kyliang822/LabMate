@@ -1,0 +1,16 @@
+sha=6f128c8c741bdb2168f734d63e6c2e418997aa90; utc=2026-12-06T08:01:30.3240616Z; project=labmate-acceptance-2a8935d
+compose up exit=0
+NAME                                     IMAGE                                                                     COMMAND                  SERVICE     CREATED          STATUS                    PORTS
+labmate-acceptance-2a8935d-api-1         labmate-acceptance-2a8935d-api                                            "uvicorn backend.app…"   api         17 seconds ago   Up 11 seconds (healthy)   127.0.0.1:8000->8000/tcp
+labmate-acceptance-2a8935d-postgres-1    pgvector/pgvector:pg16                                                    "docker-entrypoint.s…"   postgres    3 minutes ago    Up 3 minutes (healthy)    5432/tcp
+labmate-acceptance-2a8935d-publisher-1   labmate-acceptance-2a8935d-publisher                                      "python -m backend.a…"   publisher   18 seconds ago   Up 11 seconds
+labmate-acceptance-2a8935d-redis-1       redis:7-alpine                                                            "docker-entrypoint.s…"   redis       3 minutes ago    Up 3 minutes (healthy)    6379/tcp
+labmate-acceptance-2a8935d-web-1         sha256:3c63e3f69cdcdf070b57aa66b1e2765ab094f24af9cdaee77e2d67d88716a642   "/docker-entrypoint.…"   web         2 minutes ago    Up 2 minutes              127.0.0.1:8080->80/tcp
+labmate-acceptance-2a8935d-worker-1      labmate-acceptance-2a8935d-worker                                         "celery -A worker.ta…"   worker      17 seconds ago   Up 10 seconds
+                                                           version                                                            | vector
+------------------------------------------------------------------------------------------------------------------------------+--------
+ PostgreSQL 16.15 (Debian 16.15-1.pgdg12+2) on x86_64-pc-linux-gnu, compiled by gcc (Debian 12.2.0-14+deb12u1) 12.2.0, 64-bit | 0.8.7
+(1 row)
+
+live verification exit=1
+live verification after reseeding test accounts exit=0
