@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onUnmounted } from 'vue'
+import Reservations from './Reservations.vue'
 type Task = { task_id: string; status: string; stage: string; attempts: number; retries: number; error_code: string | null }
 const token = ref(''), file = ref<File | null>(null), taskId = ref(''), task = ref<Task | null>(null)
 const username = ref(''), password = ref('')
@@ -92,6 +93,7 @@ onUnmounted(stop)
       <button v-if="task?.status === 'failed'" :disabled="busy" @click="retry">原因修正后重试</button>
       <p v-else-if="!task && !watching">暂无查询结果。</p>
     </section>
+    <Reservations v-if="token" :key="token" :api="api" />
     <p v-if="error" role="alert" class="error">{{ error }}。可核对令牌、任务标识或稍后重试；同一文件重按提交会复用本次提交键。</p>
   </main>
 </template>

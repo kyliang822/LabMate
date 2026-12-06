@@ -23,7 +23,6 @@ check-security:
 
 # TEST-04 full-project gate must not succeed on a partial implementation.
 check: check-async
-	@echo 'MISSING T03-T05: reservation create/cancel, confirmed drafts, overlap and replay tests'
 	@echo 'MISSING T05-T06: repair submission, work-order state transitions and integration tests'
 	@echo 'MISSING T07-T09/T13: grounded SSE, interruption, safety and fixed-model contract tests'
 	@echo 'MISSING T11: MCP discovery, validation, timeouts and confirmation contract tests'
