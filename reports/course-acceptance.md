@@ -58,3 +58,10 @@ Windows 测试使用新生成的 pytest --basetemp 路径解决共享临时目�
 自动验证结果由上述 SHA 产生。后续证据归档提交只包含报告与原始记录。
 
 - [三查逐项原始输出](evidence/acceptance-6f128c8-three-risks.txt) 记录 4 个带名称的用例在 Compose 真实 pgvector 测试库全部通过，退出 0。
+
+## 交付候选 543bb16
+
+- [远程日志摘要](evidence/acceptance-543bb16-ci.txt) 记录 push 与 PR 两次工作流。现有 53 项用例均通过。完整 make check 在用例之后执行 Makefile 的未实现保护分支，配方 exit 1，由 make 返回 2。没有失败用例。历史曾缺测试库且 Windows 曾有 GBK 读取迁移失败，候选的 CI 和真实库复跑没有这两项故障。eval-live 是独立发布检查，当前命令及证据均缺，未调用真实模型。
+- [当前候选完整 HTTP](evidence/acceptance-543bb16-http.json) 与 [真实库三查](evidence/acceptance-543bb16-three-risks.txt) 均复跑。远程 local 含完整安全检查，images 记录 API/Web 镜像 ID、实际检出 revision 与标签。PR 运行检出的是 GitHub 合成提交，push 运行检出候选本身。
+- [负载基线原始样本](evidence/acceptance-6f128c8-bench-baseline.json) 使用 6f128c8 服务、06d854b 工具，20 请求/路径、并发 4、2 个起始就绪切片。查询/检索/提交为 52.2/45.4/35.7 请求每秒，成功 P95 为 84/102/146 毫秒，错误率均为零。39 字节上传只测接收。样本规模小，尚无可比优化后结果或饱和点。
+- [就绪演练原始采样](evidence/acceptance-readiness-drill.jsonl) 和 [监测快照](evidence/acceptance-readiness-drill.html) 来自隔离栈，06d854b 时将随后在 543bb16 入库的监测脚本复制到发布器容器运行。短时停止并恢复 API，三次失败通知及首次恢复通知均实际写入。通知接收点为本地进程输出和 JSONL，尚缺三技能时序图与独立通知通道。就绪延迟 P95 与业务接口 P95 是两个指标。
