@@ -64,6 +64,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          revision=$(git rev-parse HEAD)
+          test "$revision" = "$GITHUB_SHA"
+          echo "revision=$revision" > image-revisions.txt
           for target in api web; do
             context=.
             if [ "$target" = web ]; then context=web; fi
