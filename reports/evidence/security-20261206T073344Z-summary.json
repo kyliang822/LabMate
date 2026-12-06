@@ -1,0 +1,13 @@
+{
+  "timestamp_utc": "20261206T073344Z",
+  "head": "0508e887ed0984c7189d515f0d96ffdf6ff810f0",
+  "dirty": true,
+  "artifacts": {
+    "secrets": "reports\\evidence\\security-20261206T073344Z-secrets.json",
+    "pip_audit": "reports\\evidence\\security-20261206T073344Z-pip-audit.json",
+    "npm_audit": "reports\\evidence\\security-20261206T073344Z-npm-audit.json"
+  },
+  "pip_audit_exit": 0,
+  "npm_audit_exit": 0,
+  "exit_code": 0
+}
