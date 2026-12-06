@@ -10,7 +10,8 @@ from psycopg.errors import ExclusionViolation, NotNullViolation
 
 from backend.app.async_tasks.service import connect
 from backend.app.main import app
-from backend.app.services.reservation_service import confirm, credential
+from backend.app.services.action_drafts import confirm, credential
+from backend.app.services.reservation_service import apply_draft
 
 
 @pytest.fixture
@@ -189,7 +190,7 @@ def test_success_audit_failure_rolls_back_confirmation(booking):
     item = draft(request, window(device))
     actor = {'id': owner, 'lab_id': lab, 'role': 'user'}
     with pytest.raises(NotNullViolation):
-        confirm(actor, item['draft_id'], item['confirmation_token'], 'rollback', None)
+        confirm(actor, item['draft_id'], item['confirmation_token'], 'rollback', None, {'create': apply_draft})
     with connect() as db:
         assert db.execute('SELECT consumed_at FROM reservation_drafts WHERE id=%s',
                           (item['draft_id'],)).fetchone()['consumed_at'] is None

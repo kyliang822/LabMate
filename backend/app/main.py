@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, Response
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from backend.app.api.reservations import create_router as reservation_router
+from backend.app.api.work_orders import create_router as work_order_router
 from backend.app.async_tasks import queries, service
 
 app = FastAPI(title='LabMate asynchronous submission foundation', version='0.1.0')
@@ -127,3 +128,4 @@ def original(material_id: uuid.UUID, version: int, actor=Depends(authenticated))
 from backend.app.lesson08_api import create_router  # noqa: E402
 app.include_router(create_router(authenticated, administrator))
 app.include_router(reservation_router(authenticated))
+app.include_router(work_order_router(authenticated))
