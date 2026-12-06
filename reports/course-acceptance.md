@@ -56,3 +56,5 @@ Windows 测试使用新生成的 pytest --basetemp 路径解决共享临时目�
 - [迁移修复前原始门禁](evidence/acceptance-2a8935d-native-db.txt) 记录 Windows 默认 GBK 解码失败。6f128c8 显式读入 UTF-8 后真实库测试通过。现有完整门禁仍保留。
 
 自动验证结果由上述 SHA 产生。后续证据归档提交只包含报告与原始记录。
+
+- [三查逐项原始输出](evidence/acceptance-6f128c8-three-risks.txt) 记录 4 个带名称的用例在 Compose 真实 pgvector 测试库全部通过，退出 0。

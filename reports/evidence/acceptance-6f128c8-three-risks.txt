@@ -1,0 +1,82 @@
+sha=6f128c8c741bdb2168f734d63e6c2e418997aa90; utc=2026-12-06T08:03:47.5269235Z; environment=Linux Compose PostgreSQL 16.15/pgvector 0.8.7
+command=docker compose --profile test run --rm --build tests python -m pytest -v tests/integration/test_async_foundation.py::test_concurrent_submission_and_constraints tests/integration/test_async_foundation.py::test_outbox_rollback tests/integration/test_consumer_db.py::test_concurrent_duplicate_and_recovery_do_not_steal_owner tests/integration/test_lesson08_closeout_db.py::test_search_scopes_and_real_skill_log
+ Container labmate-acceptance-2a8935d-postgres-1 Running
+ Image labmate-acceptance-2a8935d-tests Building
+#1 [internal] load local bake definitions
+#1 reading from stdin 616B 0.0s done
+#1 DONE 0.0s
+
+#2 [internal] load build definition from Dockerfile.test
+#2 transferring dockerfile: 267B 0.0s done
+#2 DONE 0.0s
+
+#3 [internal] load metadata for docker.io/library/python:3.12-slim
+#3 DONE 0.1s
+
+#4 [internal] load .dockerignore
+#4 transferring context: 94B done
+#4 DONE 0.0s
+
+#5 [internal] load build context
+#5 ...
+
+#6 [1/5] FROM docker.io/library/python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54
+#6 resolve docker.io/library/python:3.12-slim@sha256:4840d514c583a4d3d8cad3940e68dee6f0f6f3635c12fcd0a3d74c21a5b93a54 0.1s done
+#6 DONE 0.1s
+
+#5 [internal] load build context
+#5 transferring context: 66.25MB 3.2s done
+#5 DONE 3.2s
+
+#7 [2/5] WORKDIR /app
+#7 CACHED
+
+#8 [3/5] COPY requirements.txt requirements-dev.txt ./
+#8 CACHED
+
+#9 [4/5] RUN pip install --no-cache-dir -r requirements-dev.txt
+#9 CACHED
+
+#10 [5/5] COPY . .
+#10 DONE 1.1s
+
+#11 exporting to image
+#11 exporting layers
+#11 exporting layers 4.9s done
+#11 exporting manifest sha256:9a34a8e8a85aa5b2962e7b4f14a1c11f4694477f3f65dd7f2fa7e61105dff918 0.0s done
+#11 exporting config sha256:bba52b3eb820946788beb74d72d176d3144237889699264956f918a4ed1aa955 0.1s done
+#11 exporting attestation manifest sha256:da4c2ce0a6369e63216b52cf5fc2449e8d2f2decaafae1a4138961ca8d77cb58 0.1s done
+#11 exporting manifest list sha256:8145472788819cd7101b1d335b450704f70e3795f83a1e329b249fc74d44d0f6
+#11 exporting manifest list sha256:8145472788819cd7101b1d335b450704f70e3795f83a1e329b249fc74d44d0f6 0.0s done
+#11 naming to docker.io/library/labmate-acceptance-2a8935d-tests:latest done
+#11 unpacking to docker.io/library/labmate-acceptance-2a8935d-tests:latest
+#11 unpacking to docker.io/library/labmate-acceptance-2a8935d-tests:latest 1.0s done
+#11 DONE 6.3s
+
+#12 resolving provenance for metadata file
+#12 DONE 0.0s
+ Image labmate-acceptance-2a8935d-tests Built
+ Container labmate-acceptance-2a8935d-postgres-1 Waiting
+ Container labmate-acceptance-2a8935d-postgres-1 Healthy
+ Container labmate-acceptance-2a8935d-tests-run-cd4724ceb349 Creating
+ Container labmate-acceptance-2a8935d-tests-run-cd4724ceb349 Created
+============================= test session starts ==============================
+platform linux -- Python 3.12.16, pytest-9.2.0, pluggy-1.7.0 -- /usr/local/bin/python
+cachedir: .pytest_cache
+rootdir: /app
+plugins: platformdirs-4.14.9, anyio-4.16.0
+collecting ... collected 4 items
+
+tests/integration/test_async_foundation.py::test_concurrent_submission_and_constraints PASSED [ 25%]
+tests/integration/test_async_foundation.py::test_outbox_rollback PASSED  [ 50%]
+tests/integration/test_consumer_db.py::test_concurrent_duplicate_and_recovery_do_not_steal_owner PASSED [ 75%]
+tests/integration/test_lesson08_closeout_db.py::test_search_scopes_and_real_skill_log PASSED [100%]
+
+=============================== warnings summary ===============================
+../usr/local/lib/python3.12/site-packages/fastapi/testclient.py:1
+  /usr/local/lib/python3.12/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 4 passed, 1 warning in 1.27s =========================
+exit=0
