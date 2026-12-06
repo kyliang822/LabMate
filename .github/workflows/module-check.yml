@@ -1,4 +1,4 @@
-name: Lesson08 module checks (not full acceptance)
+name: LabMate verification
 on: [push, pull_request]
 jobs:
   local:
@@ -51,4 +51,28 @@ jobs:
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
       - run: pip install -r requirements-dev.txt
-      - run: make test-async
+      - uses: actions/setup-node@v4
+        with: {node-version: '22', cache: npm, cache-dependency-path: web/package-lock.json}
+      - run: npm ci --prefix web
+      - run: make check
+
+  images:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and verify revision-labeled images
+        shell: bash
+        run: |
+          set -euo pipefail
+          for target in api web; do
+            context=.
+            if [ "$target" = web ]; then context=web; fi
+            image="labmate-$target:$GITHUB_SHA"
+            docker build --label "org.opencontainers.image.revision=$GITHUB_SHA" -t "$image" "$context"
+            actual=$(docker image inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$image")
+            test "$actual" = "$GITHUB_SHA"
+            docker image inspect --format '{{.Id}} {{json .RepoTags}}' "$image" |
+              tee -a image-revisions.txt
+          done
+      - uses: actions/upload-artifact@v4
+        with: {name: image-revisions, path: image-revisions.txt}
