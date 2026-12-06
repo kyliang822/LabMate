@@ -31,7 +31,15 @@ services:
       postgres: {condition: service_healthy}
   api:
     build: .
-    environment: *backend_env
+    environment:
+      <<: *backend_env
+      QA_MODEL_BASE_URL: ${QA_MODEL_BASE_URL:-}
+      QA_MODEL_MODEL: ${QA_MODEL_MODEL:-}
+      QA_MODEL_API_KEY: ${QA_MODEL_API_KEY:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
     volumes: [uploads:/uploads]
     ports: ['127.0.0.1:8000:8000']
     depends_on:

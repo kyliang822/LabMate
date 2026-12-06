@@ -1,0 +1,7 @@
+Environment: isolated Docker Compose labmate-acceptance-2a8935d, PostgreSQL/pgvector, local Web :8080.
+Code SHA: ed3b63faae0bfb8eb1da7fd958327ee46f327a52
+Method: Codex in-app browser automation against a newly seeded fictional user and device. No human peer review.
+Actions: sign in; select fixture device and future local time; preview and explicitly confirm booking; retry the identical interval with a separate draft; confirm cancellation of original; preview and confirm repair; open order detail.
+Observed browser assertions in order:
+["核对预约草稿","预约已创建。","所选时段已被占用，请返回并选择其他时段。","核对取消草稿","预约已取消。","核对报修草稿","Browser fixture device · 待处理"]
+Each selected heading or status text was checked for visibility before proceeding. The browser checked the requester flow. Administrator transitions were covered by PostgreSQL integration tests.
