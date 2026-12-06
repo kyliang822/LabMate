@@ -13,8 +13,10 @@ logger = logging.getLogger(__name__)
 FIELDS = 'r.id AS reservation_id,r.device_id,r.user_id,r.start_at,r.end_at,r.status'
 
 
-def available_device(db, actor, device_id):
-    device = db.execute('SELECT name,available FROM devices WHERE id=%s AND lab_id=%s FOR SHARE',
+def available_device(db, actor, device_id, *, for_booking=False):
+    # Serialize inserts per device before checking the exclusion constraint.
+    lock = 'FOR NO KEY UPDATE' if for_booking else 'FOR SHARE'
+    device = db.execute('SELECT name,available FROM devices WHERE id=%s AND lab_id=%s ' + lock,
                         (device_id, actor['lab_id'])).fetchone()
     if not device:
         raise HTTPException(404, 'not_found')
@@ -37,8 +39,8 @@ def cancellable(db, actor, parameters):
     return row
 
 
-def creation_preview(db, actor, parameters):
-    name = available_device(db, actor, parameters['device_id'])
+def creation_preview(db, actor, parameters, *, for_booking=False):
+    name = available_device(db, actor, parameters['device_id'], for_booking=for_booking)
     if datetime.fromisoformat(parameters['start_at']) < datetime.now(timezone.utc):
         raise HTTPException(409, 'reservation_already_started')
     return {**parameters, 'device_name': name}
@@ -55,7 +57,7 @@ def apply_draft(db, actor, draft, request_id):
     try:
         parameters = draft['parameters']
         if draft['operation'] == 'create':
-            creation_preview(db, actor, parameters)
+            creation_preview(db, actor, parameters, for_booking=True)
             row = db.execute(f'''INSERT INTO reservations AS r
                 (id,lab_id,device_id,user_id,start_at,end_at) VALUES (%s,%s,%s,%s,%s,%s)
                 RETURNING {FIELDS}''',
