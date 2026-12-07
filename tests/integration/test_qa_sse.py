@@ -111,3 +111,26 @@ def test_device_scope_includes_only_current_device_and_general(qa):
             db.execute('UPDATE materials SET device_id=NULL WHERE device_id=%s', (other,))
             db.execute('UPDATE material_versions SET device_id=NULL WHERE device_id=%s', (other,))
             db.execute('DELETE FROM devices WHERE id=%s', (other,))
+
+@pytest.mark.parametrize('scenario', ['absent', 'unfinished', 'revoked'])
+def test_no_evidence_scenarios(qa, monkeypatch, scenario):
+    client, headers, path, _ = qa
+
+    async def no_vector(_):
+        return None
+
+    async def forbidden(*_):
+        pytest.fail('the model received a question without ready evidence')
+
+    monkeypatch.setattr(qa_provider, 'embedding', no_vector)
+    monkeypatch.setattr(qa_provider, 'select', forbidden)
+    query = {'absent': 'unmatchedfixture', 'unfinished': 'unfinished', 'revoked': 'violet'}[scenario]
+    if scenario == 'revoked':
+        with connect() as db:
+            db.execute("""UPDATE materials SET deleted_at=now() WHERE id IN (
+                SELECT material_id FROM searchable_chunks WHERE content LIKE %s)""",
+                       ('%blue readiness%',))
+        query = 'blue readiness'
+    response = events(client.post(path, headers=headers[0], json={'question': query}))
+    assert response[-2][1] == {'items': []}
+    assert response[-1][1] == {'status': 'insufficient_evidence'}

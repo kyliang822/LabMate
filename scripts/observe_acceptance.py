@@ -58,6 +58,12 @@ def dashboard(rows):
         return f'<h2>{title}</h2><table><thead><tr>{head}</tr></thead><tbody>{body}</tbody></table>'
 
     calls, errors, operations, recent = [], [], [], []
+    observed_skills = {item['skill_id'] for row in rows for item in row['skills']}
+    coverage = [
+        ('设备使用指导', '资料查询子技能已有流量' if 'material-guide' in observed_skills else '本窗口无资料查询调用'),
+        ('故障分步排查', '尚无可核验的独立技能运行数据'),
+        ('报修信息整理', '尚无可核验的独立技能运行数据'),
+    ]
     for row in rows:
         for skill in row['skills']:
             calls.append((row['utc'], skill['skill_id'], skill['calls']))
@@ -70,6 +76,7 @@ def dashboard(rows):
     return ('<!doctype html><meta charset="utf-8"><title>LabMate observations</title>'
             '<style>body{font:16px system-ui;margin:2rem}td,th{padding:.4rem;border:1px solid #bbb}'
             'table{border-collapse:collapse}</style><h1>LabMate observations</h1>'
+            + table('三项技能覆盖状态', ('技能', '观测信号'), coverage)
             + table('Skill calls in previous five minutes', ('UTC', 'Skill', 'Calls'), calls)
             + table('Skill error rate', ('UTC', 'Skill', 'Error rate'), errors)
             + table('Readiness latency and task queue',
