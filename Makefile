@@ -23,7 +23,6 @@ check-security:
 
 # TEST-04 full-project gate must not succeed on a partial implementation.
 check: check-async
-	@echo 'MISSING T11: MCP discovery, validation, timeouts and confirmation contract tests'
 	@echo 'MISSING T12: complete product recovery evidence'
 	@echo 'MISSING AI-04: separate make eval-live entry point and true-model evidence'
 	@exit 1

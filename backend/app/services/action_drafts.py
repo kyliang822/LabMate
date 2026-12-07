@@ -33,12 +33,27 @@ def remember(db, actor, action, key, fingerprint, result):
                (actor['lab_id'], actor['id'], action, key, fingerprint, Jsonb(result)))
 
 
-def credential(db, draft):
+def credential(db, draft, *, mcp=False):
     secret = db.execute('SELECT secret FROM reservation_confirmation_key WHERE id=1').fetchone()['secret']
     binding = [str(draft['id']), str(draft['lab_id']), str(draft['user_id']),
                draft['operation'], draft['parameters'], draft['preview'],
                draft['expires_at'].astimezone(timezone.utc).isoformat()]
-    return hmac.digest(secret, digest(binding).encode(), 'sha256').hex()
+    domain = b'labmate-mcp-approval-v1:' if mcp else b''
+    return hmac.digest(secret, domain + digest(binding).encode(), 'sha256').hex()
+
+
+def approve_mcp(actor, draft_id, preview_token):
+    with connect() as db:
+        draft = db.execute('''SELECT *,expires_at<=clock_timestamp() AS expired FROM reservation_drafts
+            WHERE id=%s AND lab_id=%s AND user_id=%s''',
+            (draft_id, actor['lab_id'], actor['id'])).fetchone()
+        if not draft:
+            raise HTTPException(404, 'not_found')
+        if not hmac.compare_digest(credential(db, draft), preview_token):
+            raise HTTPException(403, 'invalid_confirmation')
+        if draft['expired'] or draft['consumed_at']:
+            raise HTTPException(409, 'draft_expired_or_consumed')
+        return {'approval': credential(db, draft, mcp=True), 'expires_at': draft['expires_at']}
 
 
 def prepare(actor, operation, parameters, key, preview_for):
@@ -63,9 +78,19 @@ def prepare(actor, operation, parameters, key, preview_for):
         return {**reply, 'confirmation_token': credential(db, draft)}
 
 
-def confirm(actor, draft_id, token, key, request_id, handlers):
+def confirm(actor, draft_id, token, key, request_id, handlers, *, mcp=False):
     fingerprint = digest([str(draft_id), token])
     with connect() as db:
+        if mcp:
+            bound = db.execute('''SELECT * FROM reservation_drafts WHERE id=%s AND lab_id=%s AND user_id=%s''',
+                               (draft_id, actor['lab_id'], actor['id'])).fetchone()
+            if not bound:
+                raise HTTPException(404, 'not_found')
+            if bound['operation'] not in handlers:
+                raise HTTPException(409, 'draft_operation_mismatch')
+            if not hmac.compare_digest(credential(db, bound, mcp=True), token):
+                raise HTTPException(403, 'invalid_confirmation')
+            fingerprint = digest([str(draft_id), credential(db, bound)])
         old = previous(db, actor, 'confirm', key, fingerprint)
         if old is not None:
             return old
@@ -74,7 +99,7 @@ def confirm(actor, draft_id, token, key, request_id, handlers):
             (draft_id, actor['lab_id'], actor['id'])).fetchone()
         if not draft:
             raise HTTPException(404, 'not_found')
-        if not hmac.compare_digest(credential(db, draft), token):
+        if not hmac.compare_digest(credential(db, draft, mcp=mcp), token):
             raise HTTPException(403, 'invalid_confirmation')
         if draft['expired'] or draft['consumed_at']:
             raise HTTPException(409, 'draft_expired_or_consumed')

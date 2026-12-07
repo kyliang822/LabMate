@@ -65,3 +65,8 @@ Windows 测试使用新生成的 pytest --basetemp 路径解决共享临时目�
 - [当前候选完整 HTTP](evidence/acceptance-543bb16-http.json) 与 [真实库三查](evidence/acceptance-543bb16-three-risks.txt) 均复跑。远程 local 含完整安全检查，images 记录 API/Web 镜像 ID、实际检出 revision 与标签。PR 运行检出的是 GitHub 合成提交，push 运行检出候选本身。
 - [负载基线原始样本](evidence/acceptance-6f128c8-bench-baseline.json) 使用 6f128c8 服务、06d854b 工具，20 请求/路径、并发 4、2 个起始就绪切片。查询/检索/提交为 52.2/45.4/35.7 请求每秒，成功 P95 为 84/102/146 毫秒，错误率均为零。39 字节上传只测接收。样本规模小，尚无可比优化后结果或饱和点。
 - [就绪演练原始采样](evidence/acceptance-readiness-drill.jsonl) 和 [监测快照](evidence/acceptance-readiness-drill.html) 来自隔离栈，06d854b 时将随后在 543bb16 入库的监测脚本复制到发布器容器运行。短时停止并恢复 API，三次失败通知及首次恢复通知均实际写入。通知接收点为本地进程输出和 JSONL，尚缺三技能时序图与独立通知通道。就绪延迟 P95 与业务接口 P95 是两个指标。
+
+## T11 MCP 接入
+已实现独立内部 Compose 服务、Streamable HTTP 六工具、可信宿主批准及共享草稿事务。T11 只在真实 PostgreSQL 和官方 MCP 客户端通过后移除缺项保护。详见 [MCP 复跑用例](../apitest/cases/mcp-t11.md)。
+
+T12 完整产品备份恢复、AI-04 两轮真实模型评测、第 10 课三技能观测面板、独立告警通道与同口径优化前后压测仍开放。[评测准备与预算](../docs/evaluations/qa-evaluation.md) 包含 30 条合成场景，尚无真实模型结果。

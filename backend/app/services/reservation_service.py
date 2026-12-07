@@ -79,10 +79,24 @@ def apply_draft(db, actor, draft, request_id):
     return row
 
 
-def devices(actor, limit):
+def devices(actor, limit, name=None, available=None):
     with connect() as db:
         return db.execute('''SELECT id AS device_id,name,available FROM devices WHERE lab_id=%s
-            ORDER BY name,id LIMIT %s''', (actor['lab_id'], limit)).fetchall()
+            AND (%s::text IS NULL OR strpos(lower(name), lower(%s))>0)
+            AND (%s::boolean IS NULL OR available=%s)
+            ORDER BY name,id LIMIT %s''', (actor['lab_id'], name, name, available, available, limit)).fetchall()
+
+
+def availability(actor, device_id, start_at, end_at):
+    with connect() as db:
+        row = db.execute('''SELECT d.available AND NOT EXISTS (
+                SELECT 1 FROM reservations r WHERE r.device_id=d.id AND r.status='active'
+                AND tstzrange(r.start_at,r.end_at,'[)') && tstzrange(%s,%s,'[)')
+            ) AS available FROM devices d WHERE d.id=%s AND d.lab_id=%s''',
+                         (start_at,end_at,device_id,actor['lab_id'])).fetchone()
+        if not row:
+            raise HTTPException(404, 'not_found')
+        return {'device_id': device_id, 'start_at': start_at, 'end_at': end_at, **row}
 
 
 def list_reservations(actor, limit):

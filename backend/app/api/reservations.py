@@ -46,6 +46,11 @@ def create_router(authenticated):
         return write(request, 'draft.cancel', action_drafts.prepare, actor, 'cancel', data, key,
                      partial(service.draft_preview, operation='cancel'))
 
+    @router.post('/action-drafts/{draft_id}/approve-mcp')
+    def approve_mcp(response: Response, draft_id: UUID, payload: ConfirmationInput, actor=Depends(authenticated)):
+        response.headers['Cache-Control'] = 'no-store'
+        return action_drafts.approve_mcp(actor, draft_id, payload.confirmation_token)
+
     @router.post('/action-drafts/{draft_id}/confirm')
     def confirm(request: Request, draft_id: UUID, payload: ConfirmationInput, key: Key, actor=Depends(authenticated)):
         return write(request, 'confirm', action_drafts.confirm, actor, draft_id,

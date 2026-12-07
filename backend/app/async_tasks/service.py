@@ -2,14 +2,19 @@ import hashlib
 import os
 import uuid
 from pathlib import Path
+from contextvars import ContextVar
 
 import psycopg
 from fastapi import HTTPException
 from psycopg.rows import dict_row
 
 
+mcp_db_limits = ContextVar('mcp_db_limits', default=False)
+
+
 def connect():
-    return psycopg.connect(os.environ['DATABASE_URL'], row_factory=dict_row, connect_timeout=5)
+    limits = {'options': '-c statement_timeout=2500 -c lock_timeout=1500'} if mcp_db_limits.get() else {}
+    return psycopg.connect(os.environ['DATABASE_URL'], row_factory=dict_row, connect_timeout=5, **limits)
 
 
 def identity(token):
