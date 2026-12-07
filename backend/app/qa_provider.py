@@ -52,7 +52,7 @@ async def request(config, path, payload, max_bytes, timeout):
         raise ModelFailure('model_unavailable') from None
 
 
-async def select(question, passages):
+async def select_with_usage(question, passages):
     config = configuration('QA_MODEL')
     if config is None:
         raise ModelFailure('model_not_configured')
@@ -66,9 +66,17 @@ async def select(question, passages):
         choice = data['choices'][0]
         if choice['finish_reason'] != 'stop' or choice['message'].get('tool_calls'):
             raise ModelFailure('invalid_model_output')
-        return json.loads(choice['message']['content'])
+        usage = data.get('usage')
+        safe_usage = {k: usage[k] for k in ('prompt_tokens', 'completion_tokens', 'total_tokens')
+                      if type(usage.get(k)) is int and usage[k] >= 0} if isinstance(usage, dict) else None
+        return json.loads(choice['message']['content']), safe_usage
     except (KeyError, IndexError, TypeError, ValueError):
         raise ModelFailure('invalid_model_output') from None
+
+
+async def select(question, passages):
+    value, _ = await select_with_usage(question, passages)
+    return value
 
 
 async def embedding(question):

@@ -70,3 +70,6 @@ Windows 测试使用新生成的 pytest --basetemp 路径解决共享临时目�
 已实现独立内部 Compose 服务、Streamable HTTP 六工具、可信宿主批准及共享草稿事务。T11 只在真实 PostgreSQL 和官方 MCP 客户端通过后移除缺项保护。详见 [MCP 复跑用例](../apitest/cases/mcp-t11.md)。
 
 T12 完整产品备份恢复、AI-04 两轮真实模型评测、第 10 课三技能观测面板、独立告警通道与同口径优化前后压测仍开放。[评测准备与预算](../docs/evaluations/qa-evaluation.md) 包含 30 条合成场景，尚无真实模型结果。
+
+## T12 和 AI-04 更新
+T12 在两套独立 Compose 项目中通过恢复演练，见 [命令与恢复步骤](../docs/runbooks/t12-recovery.md) 和 [清单、摘要、耗时与 17 项结果](evidence/acceptance-960b1b7-t12-recovery.json)。AI-04 已提供独立 eval-live，未配置报告阻塞，真实调用和完整验收仍待完成。第 10 课三技能面板、独立外部告警和同口径优化对照仍开放。
