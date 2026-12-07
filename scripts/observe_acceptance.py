@@ -3,9 +3,13 @@ import argparse
 import html
 import json
 import math
+import os
 import time
 from datetime import datetime, timezone
 from pathlib import Path
+from urllib.parse import urlsplit
+
+import httpx
 
 from backend.app.async_tasks.service import connect
 from scripts.permission_probe import send
@@ -31,6 +35,19 @@ def sample(url):
         """).fetchall()
     return {'utc': datetime.now(timezone.utc).isoformat(), 'ready': ready,
             'readiness_seconds': seconds, 'queue_depth': queue, 'skills': skills}
+
+
+def notify(target, token, revision, row):
+    endpoint = urlsplit(target)
+    if endpoint.scheme != 'https' and not (endpoint.scheme == 'http'
+                                            and endpoint.hostname in {'127.0.0.1', 'localhost'}):
+        raise ValueError('HTTPS is required outside loopback')
+    if not endpoint.hostname or endpoint.username or endpoint.password or endpoint.fragment:
+        raise ValueError('invalid alert destination')
+    headers = {'Authorization': 'Bearer ' + token} if token else {}
+    payload = {'commit': revision, 'utc': row['utc'], 'event': row['notification'], 'ready': row['ready']}
+    with httpx.Client(timeout=5, follow_redirects=False, trust_env=False) as client:
+        return client.post(target, json=payload, headers=headers).is_success
 
 
 def dashboard(rows):
@@ -68,6 +85,9 @@ def main():
     args = parser.parse_args()
     broken, firing = 0, False
     rows = []
+    delivery_failed = False
+    target = os.getenv('LABMATE_ALERT_WEBHOOK_URL')
+    token = os.getenv('LABMATE_ALERT_WEBHOOK_TOKEN')
     with args.output.open('x', encoding='utf-8') as output:
         for index in range(args.samples):
             row = sample(args.url)
@@ -78,6 +98,13 @@ def main():
             if row['ready'] and firing:
                 firing = False
                 row['notification'] = 'API readiness recovered'
+            if row.get('notification') and target:
+                try:
+                    delivered = notify(target, token, args.commit, row)
+                except (httpx.HTTPError, ValueError):
+                    delivered = False
+                row['webhook_delivered'] = delivered
+                delivery_failed |= not delivered
             rows.append(row)
             output.write(json.dumps({'commit': args.commit, **row}) + '\n')
             output.flush()
@@ -87,7 +114,8 @@ def main():
                 time.sleep(1)
     with args.output.with_suffix('.html').open('x', encoding='utf-8') as output:
         output.write(dashboard(rows))
+    return int(delivery_failed)
 
 
 if __name__ == '__main__':
-    main()
+    raise SystemExit(main())
