@@ -46,7 +46,7 @@ def validate_file(filename, content):
     return ext
 
 
-def submit(actor, device_id, key, content, ext, request_id, material_id=None):
+def submit(actor, device_id, key, content, ext, request_id, material_id=None, filename=''):
     checksum = hashlib.sha256(content).hexdigest()
     payload = hashlib.sha256(f'{device_id}:{material_id}:{ext}:{checksum}'.encode()).hexdigest()
     storage = None
@@ -54,8 +54,11 @@ def submit(actor, device_id, key, content, ext, request_id, material_id=None):
         with connect() as db:
             # Serialize same principal/key across requests; DB uniqueness remains the backstop.
             db.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))', (f'{actor["id"]}:{key}',))
-            if device_id and not db.execute('SELECT id FROM devices WHERE id=%s AND lab_id=%s',
+            if device_id and not db.execute('SELECT id FROM devices WHERE id=%s AND lab_id=%s AND NOT EXISTS (SELECT 1 FROM device_details WHERE device_id=devices.id AND deleted_at IS NOT NULL) FOR SHARE',
                                           (device_id, actor['lab_id'])).fetchone():
+                raise HTTPException(404, 'not_found')
+            if device_id and db.execute('SELECT 1 FROM device_details WHERE device_id=%s AND deleted_at IS NOT NULL',
+                                        (device_id,)).fetchone():
                 raise HTTPException(404, 'not_found')
             old = db.execute('SELECT id,payload_hash FROM async_tasks WHERE user_id=%s AND operation=%s AND idempotency_key=%s',
                              (actor['id'], 'material.create', key)).fetchone()
@@ -87,8 +90,9 @@ def submit(actor, device_id, key, content, ext, request_id, material_id=None):
                 stream.flush()
                 os.fsync(stream.fileno())
             db.execute('''INSERT INTO material_versions
-                (id,lab_id,device_id,owner_id,storage_key,sha256,media_type,material_id,version) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)''',
-                (version_id, actor['lab_id'], device_id, actor['id'], storage_key, checksum, ext[1:], material_id, version))
+                (id,lab_id,device_id,owner_id,storage_key,sha256,media_type,material_id,version,original_name) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)''',
+                (version_id, actor['lab_id'], device_id, actor['id'], storage_key, checksum, ext[1:], material_id, version,
+                 ''.join(c for c in filename.replace('\\','/').split('/')[-1] if c.isprintable())[:200]))
             db.execute('''INSERT INTO async_tasks
                 (id,material_id,user_id,lab_id,idempotency_key,payload_hash) VALUES (%s,%s,%s,%s,%s,%s)''',
                 (task_id, version_id, actor['id'], actor['lab_id'], key, payload))

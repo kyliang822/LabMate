@@ -42,7 +42,7 @@ def credential(db, draft, *, mcp=False):
     return hmac.digest(secret, domain + digest(binding).encode(), 'sha256').hex()
 
 
-def approve_mcp(actor, draft_id, preview_token):
+def approve_mcp(actor, draft_id, preview_token, replay=False):
     with connect() as db:
         draft = db.execute('''SELECT *,expires_at<=clock_timestamp() AS expired FROM reservation_drafts
             WHERE id=%s AND lab_id=%s AND user_id=%s''',
@@ -51,7 +51,7 @@ def approve_mcp(actor, draft_id, preview_token):
             raise HTTPException(404, 'not_found')
         if not hmac.compare_digest(credential(db, draft), preview_token):
             raise HTTPException(403, 'invalid_confirmation')
-        if draft['expired'] or draft['consumed_at']:
+        if (draft['expired'] or draft['consumed_at']) and not (replay and draft['consumed_at']):
             raise HTTPException(409, 'draft_expired_or_consumed')
         return {'approval': credential(db, draft, mcp=True), 'expires_at': draft['expires_at']}
 

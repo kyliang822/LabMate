@@ -1,20 +1,29 @@
 # 高风险三查：并发
 
-前置条件：真实PostgreSQL/pgvector、Redis、完整消费者与虚构资料。
-用什么手段查：并发HTTP提交、同task_id重复消息、确认前杀worker及真实库约束测试。
-查了什么：同键同内容复用任务；同键异内容409；切片(version_id,chunk_index)唯一；ready后重复执行不重写结果；恢复不抢活跃任务。
-判据：一份有效结果、稳定摘要和出处；attempts可追踪；冲突没有额外副作用。不是要求broker物理消息恰好一次。
-操作：apitest/cases/lesson08.md判据三；make test-async中的并发及消费者用例。
-当前实际：已编写session锁、版本唯一约束及真实DB测试；31单元/入口测试通过；10个集成用例在setup因缺DATABASE_URL报错，原始记录evidence/integration-blocked.txt。真实Redis停启/崩溃尚未执行。
-当前判定：阻塞/未测，不能填“并发安全已验收”。需补同任务响应、DB切片/审计行、摘要、attempts和故障时间线。
+## 用什么手段查
 
-<!-- lesson08-local-evidence-v1 -->
-更新时间：2026-11-06 14:45:17 +08:00
-## 本机真实并发与重复投递更新
+使用真实PostgreSQL，通过多线程同时请求业务接口，检查响应、业务记录和成功审计。采用独立测试库，不使用模拟存储。
 
-前置条件：真实API、PostgreSQL、Redis、publisher、worker及Embedding；虚构资料。
-手段：两个HTTP线程通过Barrier同时提交同用户同键同内容；随后同键换内容；另对ready任务再次发送同task_id的真实Redis消息。
-判据：同键同内容返回原task_id；异内容409；任务/资料版本/outbox/提交审计唯一；重复消费不改变切片和发布结果。
-实际：两次202且同task_id，异内容409；四类记录各1。成功后重复投递attempts从3增至4，切片仍1份、摘要相同、ready审计仍1条。
-结论：上述场景通过；处理中崩溃重投尚未执行，不能由此推断其通过。
-证据：evidence/concurrent-submission.json、evidence/duplicate-delivery.json。
+## 查了什么与判据
+
+| 并发场景 | 判据 |
+| --- | --- |
+| 同设备重叠预约 | 仅一条有效预约，另一请求冲突；相邻区间可同时成立 |
+| 同键重复确认 | 返回同一业务结果，只保留一条预约和一条成功审计 |
+| 同键上传 | 同内容返回同task，异内容409，资料/任务/outbox不重复 |
+| 重复消费与恢复竞争 | 同一任务不能被两个消费者同时处理，恢复不能抢占活跃任务 |
+| 删除设备与预约确认竞争 | 预约成功则删除被拒；删除成功则预约被拒，不留孤立有效预约 |
+
+## 结果
+
+5项专项用例全部通过，实际记录满足上述判据：[原始输出](evidence/final-risk-concurrency.txt)。并发由设备/任务锁、唯一约束、预约排斥约束和幂等记录共同保证；不能仅靠页面按钮禁用。
+
+## 复跑命令
+
+安装开发依赖并创建独立PostgreSQL/pgvector测试库，执行：
+
+```sh
+DATABASE_URL=postgresql:///labmate_test python -m pytest -q tests/integration/test_reservation_api.py::test_adjacent_overlapping_and_concurrent_database_constraint tests/integration/test_reservation_api.py::test_concurrent_replay_returns_same_response_and_one_audit tests/integration/test_async_foundation.py::test_concurrent_submission_and_constraints tests/integration/test_consumer_db.py::test_concurrent_duplicate_and_recovery_do_not_steal_owner tests/integration/test_management_usability.py::test_delete_races_booking_confirmation_without_orphaned_booking
+```
+
+结论：所列并发场景满足判据。该结论不意味着消息代理物理上只投递一次；系统按至少一次投递加业务幂等设计。

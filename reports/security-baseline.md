@@ -80,3 +80,8 @@ Python原始28条记录，按包和公告ID去重14条。
 Python原始28条，去重14条；严重0、高危5、中危4、低危2、未知3。未知不算低风险。
 前端统计：{"info": 0, "low": 0, "moderate": 3, "high": 0, "critical": 0, "total": 3}。
 细节：reports/evidence/security-20261106T080829Z-summary-baseline.json及summary关联原始输出。发现导致非零退出保留；本课不自动修复、旧基线保留。尚需真人独立复核。
+
+
+## 2026-12-08当前补充（保留历史）
+
+原始依赖审计：`evidence/course9-current-python-audit.json`，79项依赖、0条已报告公告；`evidence/course9-current-npm-audit.json`，本次0条公告。单独审计不能代替完整门禁；`evidence/course9-security-gate.txt`因缺Git完整历史而阻塞，未声称全范围秘密扫描通过。修正与剩余项见[安全修正记录](security-fix-log.md)。

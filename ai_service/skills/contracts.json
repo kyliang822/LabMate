@@ -1,0 +1,5 @@
+{
+  "equipment-guide": {"name":"设备使用指导","version":"2","required":["device_id","question"],"tools":["retrieve"],"stop":"资料不足、型号不明或危险操作时停止","output":"授权资料步骤与出处","passage_limit":3,"follow_up":""},
+  "troubleshooting": {"name":"故障分步排查","version":"2","required":["device_id","question"],"tools":["retrieve"],"stop":"危险情况立即停止；无新授权步骤时转管理员","output":"每轮一个有出处的安全步骤，等待用户反馈","passage_limit":1,"follow_up":"请先核对这一步是否适用于设备，说明已做过哪些检查、现象是否变化；不确定如何安全操作时请联系实验室管理员。"},
+  "repair-summary": {"name":"报修信息整理","version":"2","required":["device_id","symptom","troubleshooting"],"tools":["prepare_work_order"],"stop":"缺少设备、现象或已做排查时追问","output":"可编辑草稿，真实用户核对并确认后提交","passage_limit":1,"follow_up":""}
+}

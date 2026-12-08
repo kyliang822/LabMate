@@ -6,15 +6,17 @@ import time
 import unicodedata
 from contextlib import aclosing
 from uuid import UUID
+from typing import Literal
 
 import anyio
 import psycopg
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Body, Depends, HTTPException, Query, Request
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.responses import StreamingResponse
 
 from backend.app.api.reservations import Key
 from backend.app import qa_provider, qa_repository
+from ai_service.skills.contracts import SKILLS
 
 FIRST_SECONDS = 30
 TOTAL_SECONDS = 120
@@ -40,6 +42,8 @@ class Question(BaseModel):
     model_config = ConfigDict(extra='forbid', str_strip_whitespace=True)
     question: str = Field(min_length=1, max_length=500)
     device_id: UUID | None = None
+    agent_id: UUID | None = None  # Compatibility field; the conversation binding always wins.
+    skill: Literal['equipment-guide', 'troubleshooting'] = 'equipment-guide'
 
 
 def sse(event, payload):
@@ -70,10 +74,14 @@ def citation(row):
             'location': row['location'], 'original_path': f'/api/v1/materials/{material}/versions/{version}/original'}
 
 
-async def answer(actor, query, request_id):
+async def answer(actor, query, request_id, conversation_id=None):
+    sections, citations = [], []
+    skill = SKILLS[query.skill]
+    turns = []
     started, status = time.monotonic(), 'interrupted'
     try:
-        yield sse('start', {'request_id': str(request_id), 'prompt_version': qa_provider.PROMPT_VERSION})
+        yield sse('start', {'request_id': str(request_id), 'prompt_version': qa_provider.PROMPT_VERSION,
+                            'skill': query.skill, 'skill_version': skill['version']})
         async with asyncio.timeout(TOTAL_SECONDS):
             question = normalized(query.question)
             if DANGER.search(question):
@@ -81,34 +89,49 @@ async def answer(actor, query, request_id):
             elif INJECTION.search(question):
                 sections, citations, result = [BLOCKED], [], 'unsafe_input'
             else:
-                vector = await qa_provider.embedding(question)
-                rows = await anyio.to_thread.run_sync(qa_repository.retrieve, actor, query.device_id, question, vector)
+                # Previous questions are untrusted context, never evidence or authorization.
+                contextual = question
+                if conversation_id is not None:
+                    turns = await anyio.to_thread.run_sync(qa_repository.history, actor, conversation_id, 20)
+                    prior = [t['question'] for t in reversed(turns[:3])
+                             if t['device_id'] == query.device_id and t['status'] == 'answered']
+                    if prior:
+                        contextual = json.dumps({'previous_questions': prior, 'current_question': question},
+                                                ensure_ascii=False)
+                vector = await qa_provider.embedding(contextual)
+                rows = await anyio.to_thread.run_sync(qa_repository.retrieve, actor, query.device_id, contextual, vector)
                 rows = [row for row in rows if not (DANGER.search(normalized(row['content']))
                                                      or INJECTION.search(normalized(row['content'])))]
+                if query.skill == 'troubleshooting':
+                    seen = {c['chunk_id'] for t in turns
+                            if t['device_id'] == query.device_id and t.get('skill') == query.skill
+                            and t['status'] == 'answered' for c in t['citations']}
+                    rows = [row for row in rows if str(row['chunk_id']) not in seen]
                 refs = []
                 if rows:
                     async with asyncio.timeout(FIRST_SECONDS):
-                        refs = await qa_provider.select(question, [
-                            {'id': i, 'text': row['content']} for i, row in enumerate(rows)
-                        ], device_selected=query.device_id is not None)
-                if isinstance(refs, str) and refs in qa_provider.CLARIFICATIONS:
-                    sections, citations, result = [qa_provider.CLARIFICATIONS[refs]], [], 'insufficient_evidence'
-                else:
+                        refs = await qa_provider.select(contextual, [
+                            {'id': i, 'text': row['content']} for i, row in enumerate(rows)])
                     if (type(refs) is not list or len(refs) > 3
                             or any(type(ref) is not int or not 0 <= ref < len(rows) for ref in refs)
                             or len(set(refs)) != len(refs)):
                         raise qa_provider.ModelFailure('invalid_model_output')
-                    chosen = [rows[ref] for ref in refs]
-                    if chosen:
-                        visible = await anyio.to_thread.run_sync(qa_repository.current, actor, query.device_id,
-                                                                [row['chunk_id'] for row in chosen])
-                        chosen = [row for row in chosen if row['chunk_id'] in visible]
-                    sections = [row['content'] for row in chosen] or [INSUFFICIENT]
-                    citations = [citation(row) for row in chosen]
-                    result = 'answered' if chosen else 'insufficient_evidence'
+                chosen = [rows[ref] for ref in refs[:skill['passage_limit']]]
+                if chosen:
+                    visible = await anyio.to_thread.run_sync(qa_repository.current, actor, query.device_id,
+                                                            [row['chunk_id'] for row in chosen])
+                    chosen = [row for row in chosen if row['chunk_id'] in visible]
+                sections = [row['content'] for row in chosen] or [INSUFFICIENT]
+                citations = [citation(row) for row in chosen]
+                if chosen and query.skill == 'troubleshooting':
+                    sections.append(skill['follow_up'])
+                result = 'answered' if chosen else 'insufficient_evidence'
             for section in sections:
                 yield sse('delta', {'text': section})
             yield sse('citations', {'items': citations})
+        if conversation_id is not None:
+            await anyio.to_thread.run_sync(qa_repository.save_turn, actor, conversation_id,
+                                          query, sections, citations, result)
         status = result
         yield sse('done', {'status': status})
     except (TimeoutError, qa_provider.ModelFailure, psycopg.Error) as exc:
@@ -121,21 +144,52 @@ async def answer(actor, query, request_id):
         yield sse('error', {'code': code, 'message': message})
         yield sse('done', {'status': status})
     finally:
+        if conversation_id is not None and status in ('error', 'interrupted'):
+            # Cancellation must not discard the terminal state; shield only the bounded DB write.
+            with anyio.CancelScope(shield=True):
+                try:
+                    await anyio.to_thread.run_sync(qa_repository.save_turn, actor, conversation_id,
+                                                  query, sections, citations, status)
+                except (psycopg.Error, HTTPException):
+                    logger.warning('qa_history_unavailable request_id=%s', request_id)
         logger.info('qa_turn request_id=%s status=%s duration_ms=%d',
                     request_id, status, (time.monotonic() - started) * 1000)
+
+
+class AgentSelection(BaseModel):
+    model_config=ConfigDict(extra='forbid')
+    agent_id: UUID
 
 
 def create_router(authenticated):
     router = APIRouter(prefix='/api/v1/conversations', tags=['conversations'])
 
+    @router.get('')
+    def conversations(limit: int = Query(20, ge=1, le=50), actor=Depends(authenticated)):
+        return {'items': qa_repository.conversations(actor, limit)}
+
     @router.post('', status_code=201)
-    def conversation(key: Key, actor=Depends(authenticated)):
-        return qa_repository.new_conversation(actor, key)
+    def conversation(key: Key, payload: AgentSelection | None = Body(None), actor=Depends(authenticated)):
+        return qa_repository.new_conversation(actor, key, payload.agent_id if payload else None)
+
+    @router.get('/{conversation_id}')
+    def detail(conversation_id: UUID, actor=Depends(authenticated)):
+        qa_repository.authorize(actor,conversation_id,None)
+        return qa_repository.conversation_detail(actor,conversation_id)
+
+    @router.get('/{conversation_id}/messages')
+    def history(conversation_id: UUID, limit: int = Query(20, ge=1, le=50), actor=Depends(authenticated)):
+        return {'items': qa_repository.history(actor, conversation_id, limit)}
 
     @router.post('/{conversation_id}/messages', response_class=StreamingResponse)
     def message(request: Request, conversation_id: UUID, payload: Question, actor=Depends(authenticated)):
         qa_repository.authorize(actor, conversation_id, payload.device_id)
-        return DisconnectStream(answer(actor, payload, request.state.request_id), media_type='text/event-stream',
+        from backend.app import engineering_store, managed_answer
+        config=engineering_store.config(actor,conversation_id)
+        stream=(managed_answer.answer(actor,payload,request.state.request_id,conversation_id,config,
+                                      request.headers['authorization']) if config else
+                answer(actor,payload,request.state.request_id,conversation_id))
+        return DisconnectStream(stream, media_type='text/event-stream',
                                 headers={'Cache-Control': 'no-store', 'X-Accel-Buffering': 'no'})
 
     return router

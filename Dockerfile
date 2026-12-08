@@ -3,6 +3,7 @@ WORKDIR /app
 COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 COPY backend backend
+COPY ai_service ai_service
 COPY mcp_server mcp_server
 COPY worker worker
 COPY scripts scripts

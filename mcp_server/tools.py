@@ -1,5 +1,4 @@
 """Fixed LabMate MCP discovery schemas and business service dispatch."""
-from datetime import datetime
 from typing import Literal
 
 from fastapi import HTTPException
@@ -43,87 +42,13 @@ WRITES = {
 }
 
 
-
-class DeviceItem(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    device_id: UUID
-    name: str
-    available: bool = Field(strict=True)
-
-
-class DeviceList(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    items: list[DeviceItem]
-
-
-class Availability(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    device_id: UUID
-    start_at: datetime
-    end_at: datetime
-    available: bool = Field(strict=True)
-
-
-class ReservationResult(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    reservation_id: UUID
-    device_id: UUID
-    user_id: UUID
-    start_at: datetime
-    end_at: datetime
-    status: Literal['active', 'cancelled']
-
-
-class RepairResult(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    work_order_id: UUID
-    device_id: UUID
-    user_id: UUID
-    symptom: str
-    troubleshooting: str
-    status: Literal['pending', 'in_progress', 'resolved', 'closed']
-    assignee_id: UUID | None
-    version: int = Field(ge=1, strict=True)
-    created_at: datetime
-
-
-class WorkOrderEvent(BaseModel):
-    model_config = ConfigDict(extra='forbid')
-    version: int = Field(ge=1, strict=True)
-    actor_id: UUID
-    from_status: str | None
-    to_status: str
-    details: dict[str, str]
-    occurred_at: datetime
-
-
-class RepairDetail(RepairResult):
-    device_name: str
-    history: list[WorkOrderEvent]
-
-
-OUTPUTS = {
-    'query_devices': DeviceList,
-    'query_availability': Availability,
-    'create_reservation': ReservationResult,
-    'cancel_reservation': ReservationResult,
-    'create_work_order': RepairResult,
-    'query_work_order_status': RepairDetail,
-}
-
-
 def invoke(name, actor, payload, proof, request_id):
     if name in WRITES:
         if not proof:
             raise HTTPException(403, 'approval_required')
         operation, handler = WRITES[name]
-        def checked_handler(db, actor, draft, request_id):
-            row = handler(db, actor, draft, request_id)
-            OUTPUTS[name].model_validate(row)
-            return row
-
         return action_drafts.confirm(actor, payload.draft_id, proof, payload.idempotency_key,
-                                     request_id, {operation: checked_handler}, mcp=True)
+                                     request_id, {operation: handler}, mcp=True)
     if name == 'query_devices':
         available = None if payload.status is None else payload.status == 'available'
         return {'items': reservation_service.devices(actor, payload.limit, payload.name, available)}

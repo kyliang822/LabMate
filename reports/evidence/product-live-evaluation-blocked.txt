@@ -1,0 +1,3 @@
+/tmp/labmate-review-venv/bin/python -m scripts.eval_live --output reports/evidence/product-live-evaluation.json
+BLOCKED: isolated database and HTTPS QA_MODEL configuration required.
+make: *** [eval-live] Error 2

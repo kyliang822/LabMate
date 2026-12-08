@@ -1,11 +1,9 @@
 {
-  "before": "已展示的合成片段必须保留。",
-  "stop_button_hidden": true,
+  "before": "calibration: verify the blue demo indicator.",
+  "after": "calibration: verify the blue demo indicator.",
   "incomplete": true,
-  "sha": "0f19206d7a1a223f0e4d99b9aee24b00a91b11f5",
-  "component_sha256": "116c3729620199ee63ca66b3e55e329189817a13f7f7a1ed9d709c3bb9df184f",
-  "utc": "2026-12-07T03:30:44.0188623Z",
-  "visible_status": "回答未完成，可以重新提问。",
-  "mode": "browser with controlled SSE",
-  "after": "已展示的合成片段必须保留。"
+  "stop_button_hidden": true,
+  "component_sha256": "912701b1365860b62cc850c459e0cbf9fbefb7a46632af2cf7d95136f08d03ea",
+  "provider": "deterministic fixture, actual API and PostgreSQL",
+  "viewport": "390x844"
 }

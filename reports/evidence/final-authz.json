@@ -1,0 +1,343 @@
+{
+  "checks": [
+    {
+      "check": "adminA login",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "adminA identity",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "adminB login",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "adminB identity",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "userA1 login",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "userA1 identity",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "userA2 login",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "userA2 identity",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "userB1 login",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "userB1 identity",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "A accounts share laboratory",
+      "actual": 1,
+      "expected": 1,
+      "passed": true
+    },
+    {
+      "check": "B accounts share laboratory",
+      "actual": true,
+      "expected": true,
+      "passed": true
+    },
+    {
+      "check": "laboratories differ",
+      "actual": true,
+      "expected": true,
+      "passed": true
+    },
+    {
+      "check": "adminA trusted role",
+      "actual": "admin",
+      "expected": "admin",
+      "passed": true
+    },
+    {
+      "check": "adminB trusted role",
+      "actual": "admin",
+      "expected": "admin",
+      "passed": true
+    },
+    {
+      "check": "userA1 trusted role",
+      "actual": "user",
+      "expected": "user",
+      "passed": true
+    },
+    {
+      "check": "userA2 trusted role",
+      "actual": "user",
+      "expected": "user",
+      "passed": true
+    },
+    {
+      "check": "userB1 trusted role",
+      "actual": "user",
+      "expected": "user",
+      "passed": true
+    },
+    {
+      "check": "anonymous /devices",
+      "actual": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "check": "anonymous /materials",
+      "actual": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "check": "anonymous /tasks",
+      "actual": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "check": "anonymous /agents",
+      "actual": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "check": "anonymous /audit",
+      "actual": 401,
+      "expected": 401,
+      "passed": true
+    },
+    {
+      "check": "A authorized original",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "adminB cross-lab device",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "adminB indistinguishable resource",
+      "actual": "not_found",
+      "expected": "not_found",
+      "passed": true
+    },
+    {
+      "check": "adminB cross-lab original",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "adminB no A material in list",
+      "actual": false,
+      "expected": false,
+      "passed": true
+    },
+    {
+      "check": "userB1 cross-lab device",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "userB1 indistinguishable resource",
+      "actual": "not_found",
+      "expected": "not_found",
+      "passed": true
+    },
+    {
+      "check": "userB1 cross-lab original",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "userB1 no A material in list",
+      "actual": false,
+      "expected": false,
+      "passed": true
+    },
+    {
+      "check": "userA1 cannot create device",
+      "actual": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "check": "userA1 cannot create agent",
+      "actual": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "check": "userA1 cannot change skills",
+      "actual": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "check": "userA2 cannot create device",
+      "actual": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "check": "userA2 cannot create agent",
+      "actual": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "check": "userA2 cannot change skills",
+      "actual": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "check": "userB1 cannot create device",
+      "actual": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "check": "userB1 cannot create agent",
+      "actual": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "check": "userB1 cannot change skills",
+      "actual": 403,
+      "expected": 403,
+      "passed": true
+    },
+    {
+      "check": "task owner access",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "userA1 cannot read adminA task",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "userA2 cannot read adminA task",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "adminB cannot read adminA task",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "userB1 cannot read adminA task",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "conversation owner access",
+      "actual": 200,
+      "expected": 200,
+      "passed": true
+    },
+    {
+      "check": "userA1 cannot read adminA conversation",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "userA2 cannot read adminA conversation",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "adminB cannot read adminA conversation",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "userB1 cannot read adminA conversation",
+      "actual": 404,
+      "expected": 404,
+      "passed": true
+    },
+    {
+      "check": "business rows unchanged",
+      "actual": {
+        "devices": 7,
+        "materials": 11,
+        "material_versions": 11,
+        "material_chunks": 11,
+        "async_tasks": 11,
+        "task_outbox": 11,
+        "reservations": 5,
+        "reservation_drafts": 12,
+        "work_orders": 1,
+        "tutor_agents": 2,
+        "managed_skills": 3
+      },
+      "expected": {
+        "devices": 7,
+        "materials": 11,
+        "material_versions": 11,
+        "material_chunks": 11,
+        "async_tasks": 11,
+        "task_outbox": 11,
+        "reservations": 5,
+        "reservation_drafts": 12,
+        "work_orders": 1,
+        "tutor_agents": 2,
+        "managed_skills": 3
+      },
+      "passed": true
+    }
+  ],
+  "passed": true,
+  "scope": "existing demo resources, HTTP authorization and SQL business row counts; auth/audit writes expected",
+  "credentials_recorded": false
+}

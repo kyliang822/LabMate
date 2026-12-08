@@ -7,7 +7,6 @@ from fastapi.testclient import TestClient
 from backend.app import qa_provider
 from backend.app.async_tasks.service import connect, submit
 from backend.app.main import app
-from tests.integration.test_reservation_api import booking  # noqa: F401
 from worker import tasks
 
 
@@ -54,8 +53,7 @@ def events(response):
 def test_authorized_hybrid_sse_and_original_download(qa, monkeypatch):
     client, headers, path, second_lab_device = qa
 
-    async def choose(question, passages, *, device_selected):
-        assert device_selected is False
+    async def choose(question, passages):
         assert question == 'calibration'
         assert passages == [{'id': 0, 'text': 'calibration: verify that the blue readiness indicator is visible.'}]
         return [0]
@@ -79,7 +77,7 @@ def test_authorized_hybrid_sse_and_original_download(qa, monkeypatch):
 def test_source_revocation_before_emission(qa, monkeypatch):
     client, headers, path, _ = qa
 
-    async def choose(question, passages, *, device_selected):
+    async def choose(question, passages):
         with connect() as db:
             db.execute("""UPDATE materials SET deleted_at=now() WHERE id IN (
                 SELECT material_id FROM searchable_chunks WHERE content=%s)""", (passages[0]['text'],))
@@ -121,7 +119,7 @@ def test_no_evidence_scenarios(qa, monkeypatch, scenario):
     async def no_vector(_):
         return None
 
-    async def forbidden(*_, **kwargs):
+    async def forbidden(*_):
         pytest.fail('the model received a question without ready evidence')
 
     monkeypatch.setattr(qa_provider, 'embedding', no_vector)
@@ -138,51 +136,39 @@ def test_no_evidence_scenarios(qa, monkeypatch, scenario):
     assert response[-1][1] == {'status': 'insufficient_evidence'}
 
 
-def test_conversation_is_private_to_its_owner(booking, monkeypatch):  # noqa: F811
-    request, _, _, _ = booking
-    owner_reply = request('POST', '/conversations', key='private-owner')
-    assert owner_reply.status_code == 201
-    path = '/conversations/' + owner_reply.json()['conversation_id'] + '/messages'
-    ids = [owner_reply.json()['conversation_id']]
-    calls = []
+def test_history_is_owner_scoped_and_stores_citations(qa, monkeypatch):
+    client, headers, path, _ = qa
 
-    async def no_vector(question):
-        calls.append(question)
-        return None
-
-    monkeypatch.setattr(qa_provider, 'embedding', no_vector)
-    question = {'question': 'unknownmaterialfixture'}
-    try:
-        for stranger in ('colleague', 'admin', 'foreign'):
-            other = request('POST', '/conversations', who=stranger, key='private-owner')
-            assert other.status_code == 201
-            ids.append(other.json()['conversation_id'])
-            assert ids[-1] not in ids[:-1]
-            denied = request('POST', path, who=stranger, payload=question)
-            assert denied.status_code == 404 and denied.json()['code'] == 'not_found'
-        assert calls == []
-        accepted = events(request('POST', path, payload=question))
-        assert accepted[-1][1] == {'status': 'insufficient_evidence'}
-        assert calls == [question['question']]
-    finally:
-        with connect() as db:
-            db.execute('DELETE FROM conversations WHERE id=ANY(%s::uuid[])', (ids,))
-
-
-def test_authorized_selected_device_reaches_selector(qa, monkeypatch):
-    client, headers, _, device = qa
-    conversation = client.post('/api/v1/conversations', headers={**headers[1], 'Idempotency-Key': 'selected-device'})
-    assert conversation.status_code == 201
-    path = '/api/v1/conversations/' + conversation.json()['conversation_id'] + '/messages'
-
-    async def choose(question, passages, *, device_selected):
-        assert device_selected is True
-        assert [item['text'] for item in passages] == ['calibration: foreign private fixture.']
-        return 'missing_model'
+    async def choose(*args):
+        return [0]
 
     monkeypatch.setattr(qa_provider, 'select', choose)
-    reply = events(client.post(path, headers=headers[1],
-                               json={'question': 'calibration', 'device_id': str(device)}))
-    assert reply[1][1]['text'] == qa_provider.CLARIFICATIONS['missing_model']
-    assert reply[-2][1] == {'items': []}
-    assert reply[-1][1] == {'status': 'insufficient_evidence'}
+    reply = events(client.post(path, headers=headers[0], json={'question': 'calibration'}))
+    history = client.get(path, headers=headers[0])
+    assert history.status_code == 200
+    turn, = history.json()['items']
+    assert turn['question'] == 'calibration'
+    assert turn['answer'] == reply[1][1]['text']
+    assert turn['citations'] == reply[-2][1]['items']
+    assert turn['status'] == 'answered'
+    assert client.get(path, headers=headers[1]).status_code == 404
+
+
+def test_troubleshooting_emits_one_step_and_does_not_repeat_current_evidence(qa, monkeypatch):
+    client, headers, path, _ = qa
+    calls=[]
+
+    async def choose(question, passages):
+        calls.append(passages)
+        return list(range(len(passages)))
+
+    monkeypatch.setattr(qa_provider,'select',choose)
+    first=events(client.post(path,headers=headers[0],json={'question':'calibration','skill':'troubleshooting'}))
+    assert first[-1][1]['status']=='answered'
+    assert len(first[-2][1]['items'])==1
+    assert len([x for name,x in first if name=='delta'])==2  # one evidence passage + fixed follow-up
+    second=events(client.post(path,headers=headers[0],json={'question':'calibration still not working','skill':'troubleshooting'}))
+    assert second[-1][1]['status']=='insufficient_evidence'
+    assert second[-2][1]['items']==[] and len(calls)==1
+    history=client.get(path,headers=headers[0]).json()['items']
+    assert all(t['skill']=='troubleshooting' for t in history)

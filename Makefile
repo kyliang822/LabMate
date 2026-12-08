@@ -14,6 +14,7 @@ check-local:
 	$(PYTHON) -m ruff check backend worker scripts tests ai_service mcp_server
 	$(MAKE) test-unit PYTHON=$(PYTHON)
 	npm --prefix web run build
+	node tests/e2e/session-policy.mjs
 
 check-async: check-local
 	$(MAKE) test-async PYTHON=$(PYTHON)
@@ -21,9 +22,25 @@ check-async: check-local
 check-security:
 	$(PYTHON) -m scripts.check_security
 
-# AI-04 is checked separately with make eval-live and independent review.
+# TEST-04 code gate; release evidence is checked separately.
 check: check-async
+
+.PHONY: release-check
+release-check:
+	$(MAKE) check PYTHON=$(PYTHON)
+	$(MAKE) test-browser PYTHON=$(PYTHON)
+	$(MAKE) check-security PYTHON=$(PYTHON)
+	$(MAKE) eval-live PYTHON=$(PYTHON)
 
 .PHONY: eval-live
 eval-live:
 	$(PYTHON) -m scripts.eval_live $(EVAL_ARGS)
+
+.PHONY: test-browser
+test-browser:
+	npm --prefix web run build
+	$(PYTHON) -m pytest -q tests/browser
+
+.PHONY: check-course8
+check-course8:
+	$(PYTHON) -m scripts.course_async_acceptance --output $(COURSE_EVIDENCE)

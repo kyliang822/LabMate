@@ -13,8 +13,12 @@ NEXT = {'pending': 'in_progress', 'in_progress': 'resolved', 'resolved': 'closed
 
 
 def preview(db, actor, parameters):
-    device = db.execute('SELECT name FROM devices WHERE id=%s AND lab_id=%s FOR SHARE',
+    device = db.execute('SELECT name FROM devices WHERE id=%s AND lab_id=%s AND NOT EXISTS (SELECT 1 FROM device_details WHERE device_id=devices.id AND deleted_at IS NOT NULL) FOR SHARE',
                         (parameters['device_id'], actor['lab_id'])).fetchone()
+    # A second statement sees tombstones committed while the device lock waited.
+    if db.execute('SELECT 1 FROM device_details WHERE device_id=%s AND deleted_at IS NOT NULL',
+                  (parameters['device_id'],)).fetchone():
+        raise HTTPException(404, 'not_found')
     if not device:
         raise HTTPException(404, 'not_found')
     return {**parameters, 'device_name': device['name']}

@@ -59,10 +59,20 @@ def retry_task(actor, task_id, key, request_id):
 def list_materials(actor, limit=30):
     with connect() as db:
         return db.execute(
-            """SELECT m.id AS material_id,m.device_id,v.id AS version_id,v.version,v.ready_at
-            FROM materials m JOIN material_versions v ON v.id=m.current_version_id
-            WHERE m.lab_id=%s AND m.deleted_at IS NULL AND v.ready_at IS NOT NULL
-            ORDER BY v.ready_at DESC,m.id LIMIT %s""", (actor['lab_id'], limit)).fetchall()
+            """SELECT m.id AS material_id,m.device_id,v.id AS version_id,v.version,v.ready_at,
+            v.original_name AS name,coalesce(d.name,'实验室通用') AS device_name,
+            m.current_version_id IS NOT NULL AS ready,t.status,t.error_code,t.id AS task_id,t.user_id=%s AS own_task,
+            latest.version AS latest_version,latest.original_name AS latest_name
+            ,(SELECT left(content,400) FROM material_chunks WHERE version_id=v.id
+              ORDER BY chunk_index LIMIT 1) AS preview
+            FROM materials m
+            JOIN LATERAL (SELECT * FROM material_versions WHERE material_id=m.id
+                          ORDER BY version DESC LIMIT 1) latest ON true
+            JOIN material_versions v ON v.id=coalesce(m.current_version_id,latest.id)
+            LEFT JOIN async_tasks t ON t.material_id=latest.id
+            LEFT JOIN devices d ON d.id=m.device_id AND d.lab_id=m.lab_id
+            WHERE m.lab_id=%s AND m.deleted_at IS NULL
+            ORDER BY latest.created_at DESC,m.id LIMIT %s""", (actor['id'], actor['lab_id'], limit)).fetchall()
 
 
 def original(actor, material_id, version):
@@ -76,3 +86,20 @@ def original(actor, material_id, version):
     if not row:
         raise HTTPException(404, 'not_found')
     return row
+
+def delete_material(actor, material_id, request_id):
+    if actor['role'] != 'admin':
+        raise HTTPException(403, 'forbidden')
+    with connect() as db:
+        row = db.execute('SELECT deleted_at FROM materials WHERE id=%s AND lab_id=%s FOR UPDATE',
+                         (material_id, actor['lab_id'])).fetchone()
+        if not row:
+            raise HTTPException(404, 'not_found')
+        if row['deleted_at'] is None:
+            db.execute('UPDATE materials SET deleted_at=now() WHERE id=%s AND lab_id=%s',
+                       (material_id, actor['lab_id']))
+            db.execute("""INSERT INTO engineering_audit
+                (id,lab_id,actor_id,action,target,result,usage,duration_ms,request_id)
+                VALUES (%s,%s,%s,'material.delete',%s,'deleted','{}',0,%s)""",
+                (uuid.uuid4(), actor['lab_id'], actor['id'], str(material_id), request_id))
+    return {'status': 'deleted'}

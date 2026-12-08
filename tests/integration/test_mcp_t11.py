@@ -15,7 +15,6 @@ from mcp.client.streamable_http import streamable_http_client
 from backend.app.async_tasks.service import connect
 from backend.app.services.action_drafts import credential
 from mcp_server.server import EXPECTED, app
-from mcp_server.tools import WRITES
 from tests.integration.test_reservation_api import booking  # noqa: F401
 from tests.integration.test_work_orders import repair  # noqa: F401
 
@@ -27,6 +26,7 @@ def endpoint():
         patch.setenv('LABMATE_MCP_SERVICE_KEY', key)
         listener.bind(('127.0.0.1', 0))
         port = listener.getsockname()[1]
+        patch.setenv('MCP_ALLOWED_URLS',f'http://127.0.0.1:{port}/mcp')
         server = uvicorn.Server(uvicorn.Config(app, log_level='warning', lifespan='on'))
         thread = threading.Thread(target=server.run, kwargs={'sockets': [listener]}, daemon=True)
         thread.start()
@@ -191,35 +191,5 @@ def test_work_order_approval_expiry_changes_and_scope(endpoint, repair):  # noqa
                 await call(session, 'query_work_order_status', read, 'not_found')
         with connect() as db:
             assert db.execute('SELECT count(*) AS n FROM work_orders WHERE lab_id=%s', (lab,)).fetchone()['n'] == 1
-
-    asyncio.run(run())
-
-
-def test_malformed_tool_result_rolls_back_write(endpoint, repair, monkeypatch):  # noqa: F811
-    request, device, _, lab = repair
-    draft = request('POST', '/work-orders', key='invalid-result-draft', payload={
-        'device_id': str(device), 'symptom': 'Fixture display', 'troubleshooting': 'Checked connection',
-    }).json()
-    headers = actor_headers(request, 'owner', endpoint[1], approve(request, draft))
-    operation, original = WRITES['create_work_order']
-
-    def malformed(db, actor, item, request_id):
-        original(db, actor, item, request_id)
-        return {'unexpected': 'untrusted response'}
-
-    async def run():
-        async with client(endpoint, headers) as session:
-            args = {'draft_id': draft['draft_id'], 'idempotency_key': 'invalid-result'}
-            monkeypatch.setitem(WRITES, 'create_work_order', (operation, malformed))
-            reply = await call(session, 'create_work_order', args, 'invalid_tool_result')
-            assert reply['status'] == 'dependency_error' and 'data' not in reply
-            with connect() as db:
-                assert db.execute('SELECT count(*) n FROM work_orders WHERE lab_id=%s', (lab,)).fetchone()['n'] == 0
-                assert db.execute('SELECT count(*) n FROM work_order_audit WHERE draft_id=%s',
-                                  (draft['draft_id'],)).fetchone()['n'] == 0
-                assert db.execute('SELECT consumed_at FROM reservation_drafts WHERE id=%s',
-                                  (draft['draft_id'],)).fetchone()['consumed_at'] is None
-            monkeypatch.setitem(WRITES, 'create_work_order', (operation, original))
-            assert (await call(session, 'create_work_order', args))['data']['status'] == 'pending'
 
     asyncio.run(run())

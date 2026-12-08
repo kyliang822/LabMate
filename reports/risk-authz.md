@@ -1,39 +1,39 @@
-﻿# 高风险三查：权限（课程SEC-02）
+# 高风险三查：权限
 
-当前：阻塞/未测；不作红绿结论。无真实数据库及可用身份，完整混合检索尚未实现。
+## 用什么手段查
 
-前置条件：按runbook启动，scripts.seed_security创建A/B、adminA、A1/A2、B1；分别用管理员上传demo-material-A/B.txt并等待ready。记录返回task_id及任务查询返回的逻辑material_id/version_id。凭据仅在私密JSON，不写本报告。
+使用adminA、adminB、userA1、userA2、userB1登录实际API，以真实HTTP切换身份访问现有资源，再读取数据库业务表数量作前后对比。凭据不写入报告或仓库，测试令牌结束时注销，临时凭据副本清除。
 
-用什么手段查：HTTP访问+真实SQL副作用/数据范围核对；规约为SEC-02、BE-02、AI-01。
-查了什么：
-1. A1/B1分别访问adminA任务；跨所有者均404。adminA换lab_id不来自客户端可控字段；adminB访问adminA任务也404。
-2. B1请求A原文路径/api/v1/materials/{A_material_id}/versions/1/original，与随机不存在UUID比较：除request_id外响应一致404。
-3. B1调用GET /materials，只含B的ready资料；未ready资料不在列表。
-4. 完整检索实现后B身份检索A特有词，结果0；核对候选召回、模型上下文、出处均无A来源，不能仅在模型输出时过滤。
+## 查了什么与判据
 
-可复测的基础自动测试：make test-async，含test_scope_and_manual_retry_are_real_db。实际HTTP复测用scripts.permission_probe和私密身份文件；该脚本仅自动化匿名/直调上传，跨原文和检索需按上述具体路径补场景，不宣称脚本已覆盖全部权限。
+| 场景 | 判据 |
+| --- | --- |
+| 五个账号的身份 | A组同实验室、B组同实验室且A/B不同，管理员/成员角色由服务端返回 |
+| 未登录入口 | 设备、资料、任务、智能体、审计入口返回401 |
+| 普通成员管理请求 | 创建设备、智能体、技能均403 |
+| 跨实验室设备 | B管理员/成员访问A设备404，与不存在资源业务错误一致 |
+| 资料与原文 | A成员可下载本实验室授权原文；B管理员/成员404，B列表不含指定A资料 |
+| 任务所有者 | adminA可查自己的任务，其他四个账号均404 |
+| 会话所有者 | adminA可查自己的会话，其他四个账号均404 |
+| 失败写请求副作用 | 设备、资料/版本/切片、任务/outbox、预约/草稿、工单、智能体/技能表数量保持不变 |
 
-判据：统一404、列表无禁用来源、跨范围召回为空、业务数据不改变。
-结果：只有6个匿名入口401已实际执行（见permission-probe.json），不能据此判本项通过。待真人环境补具体ID、命令、原始响应、返回条数、数据库结果与判定。
+## 结果
 
-<!-- lesson08-local-evidence-v1 -->
-更新时间：2026-11-06 14:45:17 +08:00
-## 本机权限复测更新
+52项真实探测全部符合判据，业务表数量前后一致：[脱敏结果](evidence/final-authz.json)。登录、令牌注销和工程审计的预期写入不计入“业务表数量不变”；本次没有建立新的正式预约或工单。
 
-前置条件：Docker真实API/PostgreSQL；虚构实验室A/B，adminA/adminB、userA1/userA2/userB1；CLI短期令牌（不是正式密码登录）。
-手段：真实HTTP请求与SQL核对；命令按原实验脚本复现，具体身份、路径、资源ID及原始响应保存在下列证据。
-查了什么：任务所有者范围、实验室范围、原文权限及404存在性一致性。
-判据：本人任务200；非所有者/跨实验室任务404；本实验室就绪原文可访问，跨实验室原文404；不存在与越权响应除request_id外一致。
-结果：上述已测场景全部符合；跨实验室检索未完成，不能将整个SEC-02标为通过。
-证据：evidence/task-scope-probe.json、evidence/task-404-comparison.json、evidence/original-access-probe.json。
+## 复跑方法
 
+脚本：scripts/verify_access_boundaries.py。需准备同样角色/实验室关系的五个虚构账号，A管理员已有设备、已就绪资料、任务和会话；账号JSON只存私密本地路径，不能提交。脚本读取现有资源，写请求仅测试应被拒绝的角色。
 
-<!-- closeout-evidence:4efb1502746524bdef9f14227fb52beb8e1b4e8414d08f55ffc7987cd4c09c4c -->
-## 第八课新增功能真实验收：2026-11-06T16:08:21+08:00
+在运行当前代码的API容器中执行，使用未占用的临时文件名：
 
-手段：scripts.verify_lesson08_closeout，真实HTTP+PostgreSQL；具体身份、状态码、条数、run_id和日志字段见reports/evidence/lesson08-closeout-20261106-160723.json。源码指纹亦在原始报告。
-查了什么：密码登录、授权关键词召回、实际AI配置写入口、资料查询子技能和日志回查。
-判据/实际：A身份召回自身唯一标记资料，B使用者/管理员召回0；普通使用者修改真实配置403且配置/审计无变化；管理员配置幂等；技能调用及本人日志可查、跨实验室日志404。
-用量口径：本技能直接检索授权原文，无LLM调用，日志显式记录llm_called=false、0tokens与真实召回数，不冒充DeepSeek调用用量。
-结果：本次报告中19项全部green。原文访问等原有实验继续引用旧证据，不覆盖。此为最小关键词检索与资料查询子技能，不是完整混合RAG/全部三技能。
-真人交叉评审、换机复现及安全统一命令的执行结果独立记录，不能从自动验收推断完成。旧红项原样保留。
+```sh
+docker compose cp /你的私密目录/accounts.json api:/tmp/authz-accounts.json
+docker compose exec -T -u root api python - --credentials /tmp/authz-accounts.json --output /tmp/authz-result.json < scripts/verify_access_boundaries.py
+docker compose cp api:/tmp/authz-result.json reports/evidence/authz-new.json
+docker compose exec -T -u root api python -c "from pathlib import Path; Path('/tmp/authz-accounts.json').unlink(); Path('/tmp/authz-result.json').unlink()"
+```
+
+`-u root`仅为读取容器中受限临时文件；所有业务请求仍通过HTTP携带对应账号身份，不能替代服务端授权。SQL只读核对数量。新结果文件不可覆盖既有证据。
+
+结论：所列身份、角色、实验室、任务/会话所有者与原文访问场景满足判据。原始证据不包含密码、Token或Cookie。

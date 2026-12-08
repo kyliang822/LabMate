@@ -40,6 +40,8 @@ def booking(setup):
         yield request, device, owner, lab
     finally:
         with connect() as db:
+            db.execute('DELETE FROM engineering_audit WHERE lab_id=%s',(lab,))
+            db.execute('DELETE FROM conversations WHERE lab_id=%s',(lab,))
             db.execute('DELETE FROM reservation_audit WHERE lab_id=%s', (lab,))
             db.execute('DELETE FROM reservation_commands WHERE lab_id=%s', (lab,))
             db.execute('DELETE FROM reservation_drafts WHERE lab_id=%s', (lab,))

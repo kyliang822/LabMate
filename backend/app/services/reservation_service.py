@@ -8,6 +8,7 @@ from fastapi.encoders import jsonable_encoder
 from psycopg.errors import ExclusionViolation
 
 from backend.app.async_tasks.service import connect
+from backend.app.services.device_service import FIELDS as DEVICE_FIELDS
 
 logger = logging.getLogger(__name__)
 FIELDS = 'r.id AS reservation_id,r.device_id,r.user_id,r.start_at,r.end_at,r.status'
@@ -16,8 +17,11 @@ FIELDS = 'r.id AS reservation_id,r.device_id,r.user_id,r.start_at,r.end_at,r.sta
 def available_device(db, actor, device_id, *, for_booking=False):
     # Serialize inserts per device before checking the exclusion constraint.
     lock = 'FOR NO KEY UPDATE' if for_booking else 'FOR SHARE'
-    device = db.execute('SELECT name,available FROM devices WHERE id=%s AND lab_id=%s ' + lock,
+    device = db.execute('SELECT name,available FROM devices WHERE id=%s AND lab_id=%s AND NOT EXISTS (SELECT 1 FROM device_details WHERE device_id=devices.id AND deleted_at IS NOT NULL) ' + lock,
                         (device_id, actor['lab_id'])).fetchone()
+    if db.execute('SELECT 1 FROM device_details WHERE device_id=%s AND deleted_at IS NOT NULL',
+                  (device_id,)).fetchone():
+        raise HTTPException(404, 'not_found')
     if not device:
         raise HTTPException(404, 'not_found')
     if not device['available']:
@@ -81,10 +85,10 @@ def apply_draft(db, actor, draft, request_id):
 
 def devices(actor, limit, name=None, available=None):
     with connect() as db:
-        return db.execute('''SELECT id AS device_id,name,available FROM devices WHERE lab_id=%s
-            AND (%s::text IS NULL OR strpos(lower(name), lower(%s))>0)
+        return db.execute(f'''SELECT {DEVICE_FIELDS} FROM devices d LEFT JOIN device_details m ON m.device_id=d.id WHERE d.lab_id=%s AND m.deleted_at IS NULL
+            AND (%s::text IS NULL OR strpos(lower(d.name), lower(%s))>0)
             AND (%s::boolean IS NULL OR available=%s)
-            ORDER BY name,id LIMIT %s''', (actor['lab_id'], name, name, available, available, limit)).fetchall()
+            ORDER BY d.name,d.id LIMIT %s''', (actor['lab_id'], name, name, available, available, limit)).fetchall()
 
 
 def availability(actor, device_id, start_at, end_at):
@@ -92,7 +96,8 @@ def availability(actor, device_id, start_at, end_at):
         row = db.execute('''SELECT d.available AND NOT EXISTS (
                 SELECT 1 FROM reservations r WHERE r.device_id=d.id AND r.status='active'
                 AND tstzrange(r.start_at,r.end_at,'[)') && tstzrange(%s,%s,'[)')
-            ) AS available FROM devices d WHERE d.id=%s AND d.lab_id=%s''',
+            ) AS available FROM devices d WHERE d.id=%s AND d.lab_id=%s
+            AND NOT EXISTS (SELECT 1 FROM device_details WHERE device_id=d.id AND deleted_at IS NOT NULL)''',
                          (start_at,end_at,device_id,actor['lab_id'])).fetchone()
         if not row:
             raise HTTPException(404, 'not_found')

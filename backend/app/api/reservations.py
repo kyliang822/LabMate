@@ -6,6 +6,7 @@ import psycopg
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 
 from backend.app.schemas.reservation import CancelInput, ConfirmationInput, ReservationInput
+from pydantic import AwareDatetime
 from backend.app.services import action_drafts, work_order_service
 from backend.app.services import reservation_service as service
 
@@ -28,6 +29,13 @@ def create_router(authenticated):
     @router.get('/devices')
     def devices(limit: Limit = 30, actor=Depends(authenticated)):
         return {'items': service.devices(actor, limit)}
+
+    @router.get('/devices/{device_id}/availability')
+    def availability(device_id: UUID, start_at: AwareDatetime, end_at: AwareDatetime,
+                     actor=Depends(authenticated)):
+        if start_at >= end_at:
+            raise HTTPException(422, 'invalid_time_interval')
+        return service.availability(actor, device_id, start_at, end_at)
 
     @router.get('/reservations')
     def reservations(limit: Limit = 30, actor=Depends(authenticated)):

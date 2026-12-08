@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import ActionDialog from "./ActionDialog.vue"
 import { onMounted, ref } from 'vue'
 
 type Device = {device_id: string; name: string; available: boolean}
@@ -7,14 +8,17 @@ type Draft = {
   draft_id: string; confirmation_token: string; expires_at: string; operation: 'create' | 'cancel'
   preview: {device_name: string; start_at: string; end_at: string; reason?: string}
 }
-const props = defineProps<{api: (path: string, options?: RequestInit) => Promise<any>}>()
+const props = defineProps<{admin:boolean; api: (path: string, options?: RequestInit) => Promise<any>}>()
+const cancelling=ref<Booking>()
+const composing=ref(false), viewingDay=ref(false)
 const devices = ref<Device[]>([]), bookings = ref<Booking[]>([])
+const day = ref(''), occupied = ref<{start_at: string; end_at: string}[]>([]), calendarLoaded = ref(false)
 const device = ref(''), start = ref(''), end = ref(''), reason = ref('')
 const preview = ref<Draft>(), status = ref(''), error = ref(''), busy = ref(false)
 let prepareKey = crypto.randomUUID(), confirmKey = crypto.randomUUID()
 let previousRequest = ''
 
-function display(value: string) { return new Date(value).toLocaleString() }
+function display(value: string) { return new Date(value).toLocaleString('zh-CN', {timeZone: 'Asia/Shanghai'}) }
 
 async function refresh() {
   const [catalog, result] = await Promise.all([props.api('/devices'), props.api('/reservations')])
@@ -43,7 +47,7 @@ async function prepare(booking?: Booking) {
   await run(async () => {
     const path = booking ? '/reservations/' + booking.reservation_id + '/cancel' : '/reservations'
     const payload = booking ? {reason: reason.value.trim() || null}
-      : {device_id: device.value, start_at: new Date(start.value).toISOString(), end_at: new Date(end.value).toISOString()}
+      : {device_id: device.value, start_at: new Date(start.value + '+08:00').toISOString(), end_at: new Date(end.value + '+08:00').toISOString()}
     const signature = path + JSON.stringify(payload)
     if (signature !== previousRequest) {
       prepareKey = crypto.randomUUID()
@@ -52,6 +56,24 @@ async function prepare(booking?: Booking) {
     preview.value = await post(path, payload, prepareKey)
     confirmKey = crypto.randomUUID()
     status.value = ''
+  })
+}
+
+async function checkAvailability() {
+  await run(async () => {
+    const params = new URLSearchParams({start_at: new Date(start.value + '+08:00').toISOString(), end_at: new Date(end.value + '+08:00').toISOString()})
+    const result = await props.api('/devices/' + device.value + '/availability?' + params)
+    status.value = result.available ? '查询时该时段可用，确认预约时将重新检查。' : '该时段已占用或设备不可用。'
+  })
+}
+
+async function loadDay() {
+  await run(async () => {
+    const start = new Date(day.value + 'T00:00:00+08:00')
+    const end = new Date(start.getTime() + 86400000)
+    const params = new URLSearchParams({start_at: start.toISOString(), end_at: end.toISOString()})
+    occupied.value = (await props.api('/devices/' + device.value + '/schedule?' + params)).items
+    calendarLoaded.value = true
   })
 }
 
@@ -66,7 +88,7 @@ async function confirm() {
   if (!draft) return
   await run(async () => {
     await post('/action-drafts/' + draft.draft_id + '/confirm', {confirmation_token: draft.confirmation_token}, confirmKey)
-    discard()
+    discard(); composing.value=false; cancelling.value=undefined
     status.value = draft.operation === 'create' ? '预约已创建。' : '预约已取消。'
     await refresh()
   })
@@ -77,7 +99,9 @@ onMounted(() => void run(refresh))
 
 <template>
   <section>
-    <h2>设备预约</h2>
+    <div class="catalog-head"><div><h2>设备预约</h2><p>查阅占用时段，安排设备使用时间。</p></div><div><button class="quiet" @click="viewingDay=true;calendarLoaded=false;error=''">查看占用</button>
+    <button @click="composing=true;error='';status=''">新增预约</button></div></div>
+    <ActionDialog v-if="composing || preview || cancelling" :title="preview?'核对预约操作':cancelling?'取消预约':'新增预约'" :busy="busy" @close="discard();composing=false;cancelling=undefined">
     <template v-if="preview">
       <h3>{{ preview.operation === 'create' ? '核对预约草稿' : '核对取消草稿' }}</h3>
       <dl>
@@ -92,36 +116,50 @@ onMounted(() => void run(refresh))
         <button class="quiet" :disabled="busy" @click="discard">返回</button>
       </div>
     </template>
+    <form v-else-if="cancelling" @submit.prevent="prepare(cancelling)">
+      <strong>{{cancelling.device_name}}</strong><p>{{display(cancelling.start_at)}} – {{display(cancelling.end_at)}}</p>
+      <label>{{admin?'取消原因（管理员必填）':'取消原因（选填）'}}<textarea v-model.trim="reason" maxlength="500" :required="admin" :disabled="busy" /></label>
+      <button :disabled="busy || (admin && !reason)">预览取消</button>
+    </form>
     <template v-else>
       <p v-if="!devices.some(item => item.available)">当前没有可预约设备。</p>
       <form v-else @submit.prevent="prepare()">
         <label>设备
-          <select v-model="device" required>
+          <select v-model="device" required @change="calendarLoaded = false">
             <option value="" disabled>请选择</option>
             <option v-for="item in devices" :key="item.device_id" :value="item.device_id" :disabled="!item.available">{{ item.name }}</option>
           </select>
         </label>
-        <label>开始（本地时间）<input v-model="start" type="datetime-local" required /></label>
-        <label>结束（本地时间）<input v-model="end" type="datetime-local" required /></label>
+        <label>开始（北京时间）<input v-model="start" type="datetime-local" required /></label>
+        <label>结束（北京时间）<input v-model="end" type="datetime-local" required /></label>
         <button :disabled="busy">预览预约</button>
+      <button type="button" :disabled="busy || !device || !start || !end" @click="checkAvailability">查询所选时段</button>
       </form>
+    </template>
+      <p v-if="status" role="status">{{status}}</p><p v-if="error" role="alert">{{error}}</p>
+    </ActionDialog>
+    <ActionDialog v-if="viewingDay" title="设备占用日历" :busy="busy" @close="viewingDay=false">
+      <label>设备<select v-model="device" @change="calendarLoaded=false"><option value="" disabled>请选择设备</option><option v-for="d in devices" :key="d.device_id" :value="d.device_id">{{d.name}}</option></select></label>
+      <p>按北京时间显示当天已占用的时段。</p>
+      <label>查询日期<input v-model="day" type="date" @change="calendarLoaded = false" /></label>
+      <button :disabled="busy || !device || !day" @click="loadDay">查看当天占用</button>
+      <ul v-if="calendarLoaded && occupied.length"><li v-for="slot in occupied" :key="slot.start_at">{{ display(slot.start_at) }} – {{ display(slot.end_at) }} · 已占用</li></ul>
+      <p v-else-if="calendarLoaded">当天暂无有效预约，设备可用状态请同时核对。</p>
+<p v-if="error" role="alert">{{error}}</p></ActionDialog>
       <h3>预约记录</h3>
       <p v-if="!bookings.length && !busy">暂无预约。</p>
-      <label v-if="bookings.some(item => item.status === 'active')">取消原因（管理员必填）
-        <input v-model="reason" maxlength="500" />
-      </label>
+
       <ul v-if="bookings.length">
         <li v-for="item in bookings" :key="item.reservation_id">
-          {{ item.device_name }} · {{ display(item.start_at) }} – {{ display(item.end_at) }}
-          · {{ item.status === 'active' ? '有效' : '已取消' }}
+          <strong>{{item.device_name}}</strong> <span class="state" :class="{available:item.status==='active'}">{{item.status === 'active' ? '有效' : '已取消'}}</span><p>{{ display(item.start_at) }} – {{ display(item.end_at) }}</p>
           <button v-if="item.status === 'active' && new Date(item.start_at).getTime() > Date.now()"
-            class="quiet" :disabled="busy" @click="prepare(item)">预览取消</button>
+            class="quiet" :disabled="busy" @click="cancelling=item;reason='';error='';status=''">取消</button>
         </li>
       </ul>
-    </template>
+
     <p v-if="busy" role="status">处理中…</p>
-    <p v-else-if="status" role="status">{{ status }}</p>
-    <p v-if="error" role="alert" class="error">{{ error }}</p>
+    <p v-else-if="status && !composing && !preview" role="status">{{ status }}</p>
+    <p v-if="error && !composing && !preview" role="alert" class="error">{{ error }}</p>
   </section>
 </template>
 

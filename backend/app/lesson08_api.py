@@ -1,9 +1,11 @@
+import hashlib
 import uuid
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from backend.app import lesson08_service as service
+from backend.app.async_tasks.service import connect
 
 
 class Login(BaseModel):
@@ -30,8 +32,30 @@ def create_router(authenticated, administrator):
     router = APIRouter(prefix='/api/v1')
 
     @router.post('/auth/login')
-    def login(body: Login):
-        return service.login(body.username, body.password)
+    def login(body: Login, request: Request, response: Response):
+        result = service.login(body.username, body.password)
+        response.headers['Cache-Control'] = 'no-store'
+        response.set_cookie('labmate_session', result['access_token'].split('.')[1], httponly=True,
+                            secure=request.url.hostname not in ('localhost', '127.0.0.1', '::1') or request.url.scheme == 'https',
+                            samesite='strict', path='/api/v1/auth', max_age=result['expires_in'])
+        return result
+
+    @router.get('/auth/session')
+    def restore(request: Request, response: Response):
+        token = request.cookies.get('labmate_session')
+        if request.headers.get('X-LabMate-Session') != 'restore' or not token:
+            raise HTTPException(401, 'unauthorized')
+        response.headers['Cache-Control'] = 'no-store'
+        return service.resume_browser_session(token)
+
+    @router.post('/auth/logout')
+    def logout(request: Request, response: Response, actor=Depends(authenticated)):
+        token = request.headers['authorization'].split()[1]
+        with connect() as db:
+            db.execute('DELETE FROM access_tokens WHERE digest=%s AND user_id=%s',
+                       (hashlib.sha256(token.encode()).hexdigest(), actor['id']))
+        response.delete_cookie('labmate_session', path='/api/v1/auth', httponly=True, samesite='strict')
+        return {'status': 'signed_out'}
 
     @router.get('/search')
     def search(q: str = Query(min_length=1, max_length=200), device_id: uuid.UUID | None = None,

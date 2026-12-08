@@ -44,7 +44,7 @@ def verify_signature_if_present(token):
         if not key or not hmac.compare_digest(signature(version + '.' + payload, key['secret']), supplied):
             raise ValueError
         claims = json.loads(base64.urlsafe_b64decode(payload + '=' * (-len(payload) % 4)))
-        if claims['exp'] <= time.time():
+        if not isinstance(claims, dict) or type(claims.get('exp')) is not int or claims['exp'] <= time.time():
             raise ValueError
     except (ValueError, KeyError, TypeError):
         raise HTTPException(401, 'unauthorized') from None
@@ -78,6 +78,22 @@ def login(username, password):
         db.execute("INSERT INTO access_tokens VALUES (%s,%s,now()+interval '1 hour')",
                    (hashlib.sha256(token.encode()).hexdigest(), actor['id']))
     return {'access_token': token, 'token_type': 'bearer', 'expires_in': 3600}
+
+
+def resume_browser_session(handle):
+    # The cookie carries only the random login payload. A business bearer also
+    # requires the server signature and a live, unrevoked access_tokens row.
+    if not handle or len(handle) > 1024 or not all(c.isascii() and (c.isalnum() or c in '-_') for c in handle):
+        raise HTTPException(401, 'unauthorized')
+    with connect() as db:
+        key = db.execute('SELECT secret FROM auth_signing_keys WHERE id=1').fetchone()
+    if not key:
+        raise HTTPException(401, 'unauthorized')
+    unsigned = 'v1.' + handle
+    token = unsigned + '.' + signature(unsigned, key['secret'])
+    from backend.app.async_tasks.service import identity
+    actor = identity(token)
+    return {'access_token': token, 'username': actor['login_name']}
 
 
 def get_config(actor):

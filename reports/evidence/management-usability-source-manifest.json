@@ -1,0 +1,31 @@
+{
+  "commit": null,
+  "reason": "Git metadata absent",
+  "source_sha256": {
+    "migrations/0015_management_usability.sql": "b33d81bfa5e160c5356258900bf77e1a37afd90dc76a9fe95e9f425acff30d6d",
+    "backend/app/services/device_service.py": "68c0c654a6b9076c50738f45b290337bc7c6c76b300429fe2f6faeb05eaac1e0",
+    "backend/app/api/devices.py": "b7559e6aca5f878673c70605fe146105c52435a5b8fb46e71f746b3bd30f3e98",
+    "backend/app/services/reservation_service.py": "f592d3eaea2c62b5d80c23ffeec53fa40f85aad9a378ef5c65571a807c2f29a3",
+    "backend/app/services/work_order_service.py": "a4610011171325806e81429b819aca6c78ef332e2cd48a2045ab1a4babd3a57f",
+    "backend/app/async_tasks/service.py": "a95fb1391fe6bf00f2c7b7f70b7d1b76fa443986a0a93b29e8d7f66349098bbe",
+    "backend/app/async_tasks/queries.py": "1556d00dc7855cf7c7aaed0a2c39215476123bac3c1cd2eddeb984ea5e71e107",
+    "backend/app/main.py": "df9320e2edab0f25aa8eb30b706dd53f97feacd6190485def2ca43e41b6781e0",
+    "backend/app/engineering_store.py": "bd27c63f3dc98830669a991e36c0ef59e5862b3f9c96c83e039f2c3b129cea01",
+    "backend/app/managed_answer.py": "efc8453aeeaefbce7754b65118ae7e58c0e8f0e0a6301e61dfd63b53190acdd2",
+    "backend/app/qa_repository.py": "02065a3d0eca9a8a4b781d1d5eba5bbbb596e8786da8a427aa4c8ac6c25292cb",
+    "web/src/Devices.vue": "805a7e7b690c401ecdae4d5a93fcfd097a857c0fb16beac9940ba4e43e241ac5",
+    "web/src/Materials.vue": "0e4ed06e96013046c8ea0438562dbc489f0372f2a03bc3f72bb6fa532ac0239e",
+    "web/src/Engineering.vue": "f3e29e9e81cc6e436c375990084c6c049bdcba11be3107c45518f2f1532e23d5",
+    "web/src/QuestionAnswer.vue": "df0cd7f7a4a3bdd3a4003a76bb5733b6f774950dcedf41a6a134fc10502589b1",
+    "web/src/App.vue": "87af634458017eef91fc634629e8abb28185b2ea363a03a8aec493c93122879b",
+    "tests/integration/test_management_usability.py": "096016bda6a062aca4b43783b7099d57de913ab403b6ec3b59507a325f2fdb95",
+    "tests/integration/test_async_foundation.py": "9f42aaec269ede1481d2d87ae8cef56a88cb23072c7914df65102f2a5fad7f61",
+    "tests/browser/test_business.py": "faab937c60757e1dad44f9d91ca99439be1f479f533bf6907c08a80aa4ed55de",
+    "tests/e2e/business.mjs": "2d568c61edabc8f11db6438e147e4ca1fb4cca49838b431c1214fe0008c005a1",
+    "openspec/changes/2026-12-08-management-usability/spec.md": "dbd9e4b8b154e87210db9eaaa05f512bb012c33ced6b94a3c5478909ea450c97",
+    "docs/engineering-api.md": "e6b4d18f87ece2274871d6555125b85b8cabaedbbd139824efb36ac0f1fd3be7",
+    "docs/runbooks/course-engineering.md": "71cda5e96d4d31819f06ede15abba31b3cccf52526a2c5cb158fe7cf28deee36",
+    "docs/reviews/management-usability.md": "3e2c1a3af16377987dcfaed4f9fd36cae52146909a0e6c484edaf9c44cdd97a8",
+    "README.md": "29a65c8461917cb10dda4e6a14c660841ad9bd91d1af9040273bea3659b50d7c"
+  }
+}

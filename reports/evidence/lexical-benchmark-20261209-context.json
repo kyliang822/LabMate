@@ -1,0 +1,12 @@
+{
+  "recorded_at": "2026-12-09T00:09:54.934309+08:00",
+  "commit": null,
+  "python": "3.14.7",
+  "environment": "macOS host; isolated local PostgreSQL; synthetic rows rolled back",
+  "command": "DATABASE_URL=postgresql:///labmate_codex_fresh_test_20261207 /tmp/labmate-review-venv/bin/python -m scripts.bench_lexical --output reports/evidence/lexical-benchmark-20261209.json",
+  "sha256": {
+    "scripts/bench_lexical.py": "f016dd3e7bb210cb20107b77aeda88d10f9d000ccc8fa62e646b0ee655bf6a8f",
+    "backend/app/qa_repository.py": "02065a3d0eca9a8a4b781d1d5eba5bbbb596e8786da8a427aa4c8ac6c25292cb",
+    "reports/evidence/lexical-benchmark-20261209.json": "a1d6efb1fcbc4a18e9b0a337732e4f7f7f3a4a678b48da23323af3fe424b4122"
+  }
+}

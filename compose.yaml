@@ -33,6 +33,12 @@ services:
     build: .
     environment:
       <<: *backend_env
+      MCP_ALLOWED_URLS: ${MCP_ALLOWED_URLS:-http://mcp:8001/mcp}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-mcp,localhost,127.0.0.1}
+      AGENT_MAX_ROUNDS: ${AGENT_MAX_ROUNDS:-3}
+      AGENT_MAX_TOOL_CALLS: ${AGENT_MAX_TOOL_CALLS:-8}
+      MCP_BASE_URL: ${MCP_BASE_URL:-}
+      LABMATE_MCP_SERVICE_KEY: ${LABMATE_MCP_SERVICE_KEY:-}
       QA_MODEL_BASE_URL: ${QA_MODEL_BASE_URL:-}
       QA_MODEL_MODEL: ${QA_MODEL_MODEL:-}
       QA_MODEL_API_KEY: ${QA_MODEL_API_KEY:-}

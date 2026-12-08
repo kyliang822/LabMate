@@ -1,0 +1,29 @@
+npm --prefix web run build
+npm notice run labmate-task-console@0.1.0 build
+npm notice run vue-tsc --noEmit && vite build
+vite v6.4.5 building for production...
+transforming...
+✓ 31 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.37 kB │ gzip:  0.29 kB
+dist/assets/index-DA00c_Qj.css    1.86 kB │ gzip:  0.76 kB
+dist/assets/index-B8XGFIYd.js   121.53 kB │ gzip: 43.58 kB
+✓ built in 341ms
+/tmp/labmate-review-venv/bin/python -m pytest -q tests/browser
+.                                                                        [100%]
+=============================== warnings summary ===============================
+../../../../../../private/tmp/labmate-review-venv/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /private/tmp/labmate-review-venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/browser/test_business.py::test_mobile_business_roundtrip
+  /private/tmp/labmate-review-venv/lib/python3.14/site-packages/uvicorn/config.py:459: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    use_asgi_3 = asyncio.iscoroutinefunction(call)
+
+tests/browser/test_business.py::test_mobile_business_roundtrip
+  /private/tmp/labmate-review-venv/lib/python3.14/site-packages/uvicorn/config.py:456: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    use_asgi_3 = asyncio.iscoroutinefunction(self.loaded_app)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 3 warnings in 7.38s

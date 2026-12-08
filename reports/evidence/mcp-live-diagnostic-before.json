@@ -1,0 +1,81 @@
+{
+  "mode": "real provider; real isolated PostgreSQL/MCP; no knowledge documents; embedding skipped",
+  "calls": [
+    {
+      "tool_messages": 0,
+      "declared_tools": 2
+    },
+    {
+      "tool_messages": 2,
+      "declared_tools": 2
+    }
+  ],
+  "events": [
+    {
+      "event": "event: tool",
+      "data": {
+        "phase": "start",
+        "name": "query_devices",
+        "round": 1,
+        "call": 1
+      }
+    },
+    {
+      "event": "event: tool",
+      "data": {
+        "phase": "end",
+        "name": "query_devices",
+        "round": 1,
+        "status": "success"
+      }
+    },
+    {
+      "event": "event: tool",
+      "data": {
+        "phase": "start",
+        "name": "query_availability",
+        "round": 1,
+        "call": 2
+      }
+    },
+    {
+      "event": "event: tool",
+      "data": {
+        "phase": "end",
+        "name": "query_availability",
+        "round": 1,
+        "status": "success"
+      }
+    },
+    {
+      "event": "event: error",
+      "data": {
+        "code": "managed_answer_unavailable",
+        "reason": "invalid_citation",
+        "stage": "model_round_2",
+        "request_id": "6c3159bf-c5fc-4a48-9f93-5a9afcff31c2",
+        "message": "回答未完成（invalid_citation），请稍后重试；请求标识：6c3159bf-c5fc-4a48-9f93-5a9afcff31c2。未执行任何未经确认的业务写入。"
+      }
+    },
+    {
+      "event": "event: done",
+      "data": {
+        "status": "error"
+      }
+    }
+  ],
+  "audit": {
+    "usage": {
+      "model_calls": 2,
+      "failure_code": "invalid_citation",
+      "total_tokens": 1839,
+      "failure_stage": "model_round_2",
+      "prompt_tokens": 1152,
+      "tool_attempts": 2,
+      "completion_tokens": 687,
+      "provider_usage_reported": true
+    },
+    "result": "error"
+  },
+  "business_writes": 0
+}

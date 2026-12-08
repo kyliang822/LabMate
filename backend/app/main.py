@@ -1,4 +1,8 @@
 import uuid
+import logging
+import os
+import time
+import anyio
 from datetime import datetime
 from typing import Optional
 
@@ -21,7 +25,16 @@ LIMIT = 20 * 1024 * 1024
 @app.middleware('http')
 async def request_context(request: Request, call_next):
     request.state.request_id = uuid.uuid4()
+    started=time.monotonic()
     response = await call_next(request)
+    if request.url.path.startswith('/api/v1/') and os.getenv('DATABASE_URL'):
+        from backend.app.engineering_store import audit
+        try:
+            await anyio.to_thread.run_sync(lambda:audit(getattr(request.state,'actor',{}),
+                request.method,request.url.path,str(response.status_code),request.state.request_id,
+                duration=(time.monotonic()-started)*1000))
+        except psycopg.Error:
+            logging.getLogger(__name__).warning('audit_unavailable request_id=%s',request.state.request_id)
     response.headers['X-Request-ID'] = str(request.state.request_id)
     return response
 
@@ -46,10 +59,11 @@ async def database_error(request, exc):
     return error(request, 503, 'database_unavailable')
 
 
-def authenticated(credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer)):
+def authenticated(request: Request, credentials: Optional[HTTPAuthorizationCredentials] = Depends(bearer)):
     if not credentials:
         raise HTTPException(401, 'unauthorized')
     actor = service.identity(credentials.credentials)
+    request.state.actor=actor
     return actor
 
 
@@ -79,7 +93,7 @@ def upload(request: Request, file: UploadFile = File(...),
     if any(ord(c) < 33 or ord(c) > 126 for c in idempotency_key):
         raise HTTPException(422, 'invalid_idempotency_key')
     ext = service.validate_file(file.filename, content)
-    task_id = service.submit(actor, device_id, idempotency_key, content, ext, request.state.request_id, material_id=material_id)
+    task_id = service.submit(actor, device_id, idempotency_key, content, ext, request.state.request_id, material_id=material_id, filename=file.filename or '')
     return {'task_id': task_id, 'status': 'accepted'}
 
 
@@ -110,6 +124,11 @@ def materials(limit: int = Query(30, ge=1, le=100), actor=Depends(authenticated)
     return {'items': queries.list_materials(actor, limit)}
 
 
+@app.delete('/api/v1/materials/{material_id}')
+def remove_material(request: Request, material_id: uuid.UUID, actor=Depends(administrator)):
+    return queries.delete_material(actor, material_id, request.state.request_id)
+
+
 @app.get('/api/v1/materials/{material_id}/versions/{version}/original')
 def original(material_id: uuid.UUID, version: int, actor=Depends(authenticated)):
     from worker.processing import ProcessingError, read_upload
@@ -131,3 +150,12 @@ app.include_router(create_router(authenticated, administrator))
 app.include_router(reservation_router(authenticated))
 app.include_router(work_order_router(authenticated))
 app.include_router(qa_router(authenticated))
+
+from backend.app.assistant_api import create_router as assistant_router  # noqa: E402
+app.include_router(assistant_router(authenticated))
+
+from backend.app.api.devices import create_router as device_router  # noqa: E402
+app.include_router(device_router(authenticated))
+
+from backend.app.engineering_api import create_router as engineering_router  # noqa: E402
+app.include_router(engineering_router(authenticated))

@@ -35,6 +35,16 @@ def setup(tmp_path, monkeypatch):
         db.execute('INSERT INTO devices VALUES (%s,%s,%s)', (device, labs[1], 'fictional device'))
     yield tokens, device, tmp_path, users
     with connect() as db:
+        db.execute('DELETE FROM engineering_audit WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM conversations WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM reservation_commands WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM reservation_drafts WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM agent_skills WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM agent_materials WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM tutor_agents WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM managed_skills WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM discovered_tools WHERE server_id IN (SELECT id FROM mcp_servers WHERE lab_id=ANY(%s))',(labs,))
+        db.execute('DELETE FROM mcp_servers WHERE lab_id=ANY(%s)',(labs,))
         db.execute('DELETE FROM skill_runs WHERE actor_id=ANY(%s)', (users,))
         db.execute('DELETE FROM ai_config_audit WHERE user_id=ANY(%s)', (users,))
         db.execute('DELETE FROM ai_config_commands WHERE user_id=ANY(%s)', (users,))
@@ -119,3 +129,21 @@ def test_outbox_rollback(setup):
         publish_once(Offline())
     with connect() as db:
         assert db.execute('SELECT published_at FROM task_outbox WHERE task_id=%s', (task,)).fetchone()['published_at'] is None
+
+
+def test_material_removal_is_scoped_and_idempotent(setup):
+    tokens, _, _, _ = setup
+    client = TestClient(app)
+    admin = {'Authorization': 'Bearer ' + tokens[0]}
+    member = {'Authorization': 'Bearer ' + tokens[1]}
+    assert post(tokens[0]).status_code == 202
+    materials = client.get('/api/v1/materials', headers=admin).json()['items']
+    path = '/api/v1/materials/' + materials[0]['material_id']
+    assert client.delete(path, headers=member).status_code == 403
+    assert client.delete(path, headers=admin).status_code == 200
+    assert client.delete(path, headers=admin).status_code == 200
+    assert client.get('/api/v1/materials', headers=admin).json()['items'] == []
+    with connect() as db:
+        assert db.execute("""SELECT count(*) AS n FROM engineering_audit
+                            WHERE action='material.delete' AND target=%s""",
+                          (materials[0]['material_id'],)).fetchone()['n'] == 1
