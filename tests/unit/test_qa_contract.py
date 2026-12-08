@@ -192,8 +192,9 @@ def test_device_context_disambiguates_clarification(monkeypatch, device_selected
 
     async def request(config, path, payload, max_bytes, timeout):
         body = json.loads(payload['messages'][1]['content'])
-        assert body == {'question': 'Which indication?', 'passages': evidence,
-                        'device_selected': device_selected}
+        assert body == {'question': 'Which indication?', 'passages': evidence}
+        system = payload['messages'][0]['content']
+        assert ('The application has already identified the device.' in system) is device_selected
         return {'choices': [{'finish_reason': 'stop', 'message': {'content': '"missing_device"'}}]}
 
     monkeypatch.setattr(qa_provider, 'request', request)
