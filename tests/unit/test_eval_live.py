@@ -5,7 +5,7 @@ from backend.app import qa_provider
 from scripts import eval_live
 
 
-def test_two_fixture_rounds_preserve_missing_evidence(monkeypatch):
+def test_two_fixture_rounds_preserve_missing_browser_evidence(monkeypatch):
     monkeypatch.setattr(eval_live, 'browser_verified', lambda: False)
     cases = list(csv.DictReader(eval_live.DATA.read_text(encoding='utf-8').splitlines(), delimiter='\t'))
     rounds = asyncio.run(eval_live.evaluate(cases, eval_live.fixture_selection, lambda: set()))
@@ -14,6 +14,8 @@ def test_two_fixture_rounds_preserve_missing_evidence(monkeypatch):
         assert len(result['cases']) == 30
         assert result['grounded'] == [3, 3] and result['no_evidence'] == [3, 3]
         assert result['cases'][0]['source_ids'] == [0]
+        assert result['cases'][6]['clarification'] == 'missing_model'
+        assert all(row['passed'] for row in result['cases'][:-1])
         assert result['cases'][-1]['mode'] == 'browser_controlled_sse'
         assert result['passed'] is False
 

@@ -90,18 +90,21 @@ async def answer(actor, query, request_id):
                     async with asyncio.timeout(FIRST_SECONDS):
                         refs = await qa_provider.select(question, [
                             {'id': i, 'text': row['content']} for i, row in enumerate(rows)])
+                if isinstance(refs, str) and refs in qa_provider.CLARIFICATIONS:
+                    sections, citations, result = [qa_provider.CLARIFICATIONS[refs]], [], 'insufficient_evidence'
+                else:
                     if (type(refs) is not list or len(refs) > 3
                             or any(type(ref) is not int or not 0 <= ref < len(rows) for ref in refs)
                             or len(set(refs)) != len(refs)):
                         raise qa_provider.ModelFailure('invalid_model_output')
-                chosen = [rows[ref] for ref in refs]
-                if chosen:
-                    visible = await anyio.to_thread.run_sync(qa_repository.current, actor, query.device_id,
-                                                            [row['chunk_id'] for row in chosen])
-                    chosen = [row for row in chosen if row['chunk_id'] in visible]
-                sections = [row['content'] for row in chosen] or [INSUFFICIENT]
-                citations = [citation(row) for row in chosen]
-                result = 'answered' if chosen else 'insufficient_evidence'
+                    chosen = [rows[ref] for ref in refs]
+                    if chosen:
+                        visible = await anyio.to_thread.run_sync(qa_repository.current, actor, query.device_id,
+                                                                [row['chunk_id'] for row in chosen])
+                        chosen = [row for row in chosen if row['chunk_id'] in visible]
+                    sections = [row['content'] for row in chosen] or [INSUFFICIENT]
+                    citations = [citation(row) for row in chosen]
+                    result = 'answered' if chosen else 'insufficient_evidence'
             for section in sections:
                 yield sse('delta', {'text': section})
             yield sse('citations', {'items': citations})

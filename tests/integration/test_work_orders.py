@@ -182,3 +182,26 @@ def test_audit_failure_rolls_back_create_and_update(repair):
     row = request('GET', path).json()
     assert row['version'] == 1 and row['status'] == 'pending' and len(row['history']) == 1
     assert patch(request, path, 1, 'in_progress', key='update-rollback').status_code == 200
+
+
+def test_natural_language_note_creates_unconsumed_draft(repair):
+    request, device, _, lab = repair
+    payload = {'device_id': str(device), 'note': '请立即报修，仪表屏幕不亮。\n已做排查：检查了外部连接。'}
+    path = '/work-orders/draft-from-note'
+    assert request('POST', path, key='bad-fields', payload={**payload, 'confirmed': True}).status_code == 422
+    assert request('POST', path, who='foreign', key='foreign-note', payload=payload).status_code == 404
+    preview = request('POST', path, key='note-only', payload=payload)
+    assert preview.status_code == 201, preview.text
+    draft = preview.json()
+    assert draft['preview']['symptom'] == '请立即报修，仪表屏幕不亮。'
+    assert draft['preview']['troubleshooting'] == '检查了外部连接。'
+    assert request('POST', path, key='note-only', payload=payload).json() == draft
+    assert confirm(request, draft, payload={}).status_code == 422
+    with connect() as db:
+        row = db.execute('SELECT consumed_at FROM reservation_drafts WHERE id=%s', (draft['draft_id'],)).fetchone()
+        assert row == {'consumed_at': None}
+        assert db.execute('SELECT count(*) n FROM work_orders WHERE lab_id=%s', (lab,)).fetchone()['n'] == 0
+        assert db.execute('SELECT count(*) n FROM work_order_audit WHERE draft_id=%s',
+                          (draft['draft_id'],)).fetchone()['n'] == 0
+    confirmed = confirm(request, draft)
+    assert confirmed.status_code == 200 and confirmed.json()['symptom'] == draft['preview']['symptom']

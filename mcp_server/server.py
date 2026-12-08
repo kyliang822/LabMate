@@ -22,7 +22,7 @@ from starlette.responses import JSONResponse
 from starlette.routing import Mount, Route
 
 from backend.app.async_tasks.service import identity, mcp_db_limits
-from mcp_server.tools import TOOLS, invoke
+from mcp_server.tools import OUTPUTS, TOOLS, invoke
 
 logger = logging.getLogger(__name__)
 context = ContextVar('mcp_request')
@@ -56,12 +56,16 @@ async def call(name, arguments):
         if name not in TOOLS:
             return result('denied', 'unknown_tool', request_id)
         payload = TOOLS[name][0].model_validate(arguments, extra='forbid')
+    except ValidationError:
+        return result('denied', 'invalid_parameters', request_id)
+    try:
         with anyio.fail_after(10):
             data = await anyio.to_thread.run_sync(invoke, name, actor, payload, proof, request_id,
                                                   abandon_on_cancel=True)
+        OUTPUTS[name].model_validate(data)
         reply = result('success', 'ok', request_id, data)
     except ValidationError:
-        reply = result('denied', 'invalid_parameters', request_id)
+        reply = result('dependency_error', 'invalid_tool_result', request_id)
     except HTTPException as exc:
         reply = result('denied', exc.detail, request_id)
     except (TimeoutError, psycopg.errors.LockNotAvailable, psycopg.errors.QueryCanceled):

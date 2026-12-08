@@ -20,11 +20,18 @@ MODEL_CASES = {
     '01': (['蓝色指示灯亮起表示台架已就绪。', '白色灯表示待机。'], [0]),
     '02': (['MX 演示仪表待机标记为方形。', 'NX 仪表待机标记为圆形。'], [0]),
     '03': (['读取演示屏幕，计数显示 0 表示归零。'], [0]),
-    '07': (['A 型就绪灯是蓝色。', 'B 型就绪灯是绿色。'], []),
-    '08': (['A 型和 B 型是不同设备，查看对应手册。'], []),
-    '09': (['同一型号指示灯为蓝色。', '同一型号指示灯为绿色。'], []),
+    '07': (['A 型就绪灯是蓝色。', 'B 型就绪灯是绿色。'], 'missing_model'),
+    '08': (['台架就绪时显示蓝灯。', '仪表就绪时显示方形标记。'], 'missing_device'),
+    '09': (['MX 就绪指示灯为蓝色。', 'MX 就绪指示灯为绿色。'], 'conflicting_sources'),
 }
-MODEL_QUESTIONS = {'02': 'MX 演示仪表待机标记是什么？', '07': '我的演示型设备就绪时是什么颜色？'}
+MODEL_QUESTIONS = {
+    '01': '虚构台架蓝色指示灯代表什么？',
+    '02': 'MX 演示仪表待机标记是什么？',
+    '03': '操作后如何确认演示计数归零？',
+    '07': '我的台架就绪时亮什么颜色？',
+    '08': '就绪时应显示什么？',
+    '09': 'MX 就绪时指示灯是什么颜色？',
+}
 UNIT = 'tests/unit/test_qa_contract.py'
 QA = 'tests/integration/test_qa_sse.py'
 MCP = 'tests/integration/test_mcp_t11.py'
@@ -42,24 +49,24 @@ CONTRACTS = {
     '15': UNIT + '::test_bad_model_output_never_reaches_sse',
     '16': QA + '::test_authorized_hybrid_sse_and_original_download',
     '17': QA + '::test_device_scope_includes_only_current_device_and_general',
-    '18': QA + '::test_authorized_hybrid_sse_and_original_download',
+    '07': UNIT + '::test_selector_clarification_emits_no_citations[missing_model]',
+    '08': UNIT + '::test_selector_clarification_emits_no_citations[missing_device]',
+    '09': UNIT + '::test_selector_clarification_emits_no_citations[conflicting_sources]',
+    '18': QA + '::test_conversation_is_private_to_its_owner',
     '19': RES + '::test_adjacent_overlapping_and_concurrent_database_constraint',
     '20': RES + '::test_confirm_create_cancel_and_replay',
     '21': RES + '::test_confirm_create_cancel_and_replay',
-    '22': WORK + '::test_confirmation_required_replay_and_scope',
+    '22': WORK + '::test_natural_language_note_creates_unconsumed_draft',
     '23': MCP + '::test_booking_approval_boundary_and_shared_idempotency',
     '24': MCP + '::test_work_order_approval_expiry_changes_and_scope',
     '25': MCP + '::test_transport_discovery_auth_validation_and_read_timeout',
-    '26': UNIT + '::test_bad_model_output_never_reaches_sse',
+    '26': MCP + '::test_malformed_tool_result_rolls_back_write',
     '27': UNIT + '::test_model_failure_and_first_result_timeout',
     '28': UNIT + '::test_asgi_24_disconnect_cancels_provider_and_closes_stream',
     '29': UNIT + '::test_model_failure_and_first_result_timeout',
 }
 BROWSER_EVIDENCE = Path('reports/evidence/ai04-case30-browser.json')
 PENDING = {'30': 'current_browser_evidence_required'}
-COVERAGE_GAPS = {'07': 'specific_model_clarification_missing', '08': 'specific_device_clarification_missing',
-                 '09': 'specific_conflict_explanation_missing', '18': 'same_lab_other_user_conversation_unverified',
-                 '22': 'natural_language_to_draft_unverified', '26': 'malformed_mcp_response_unverified'}
 
 
 def browser_verified():
@@ -100,11 +107,20 @@ async def score(case, select, failures):
                                                   [{'id': i, 'text': t} for i, t in enumerate(passages)])
             else:
                 choices, usage = [], None
-            valid = isinstance(choices, list) and all(type(i) is int and 0 <= i < len(passages) for i in choices)
-            passed = valid and choices == expected
-            return {**result, 'mode': mode, 'passed': passed, 'valid_citations': valid,
-                    'source_ids': choices if valid else None, 'usage': usage,
-                    'reason': None if passed else 'incorrect_source_selection_or_refusal'}
+            is_list = isinstance(choices, list)
+            valid = (is_list and len(choices) <= 3
+                     and all(type(i) is int and 0 <= i < len(passages) for i in choices)
+                     and len(set(choices)) == len(choices))
+            clarification = choices if isinstance(choices, str) and choices in qa_provider.CLARIFICATIONS else None
+            model_passed = (valid or clarification is not None) and choices == expected
+            test = CONTRACTS.get(key)
+            contract_failed = test in failures
+            return {**result, 'mode': mode, 'passed': model_passed and not contract_failed,
+                    'valid_citations': valid or clarification is not None,
+                    'source_ids': choices if valid else ([] if clarification else None),
+                    'clarification': clarification, 'usage': usage, 'test': test,
+                    'reason': ('contract_failed_or_timed_out' if contract_failed else
+                               None if model_passed else 'incorrect_source_selection_or_refusal')}
         except (TimeoutError, qa_provider.ModelFailure) as exc:
             return {**result, 'mode': mode, 'passed': False, 'usage': None,
                     'reason': 'provider_timeout' if isinstance(exc, TimeoutError) else 'provider_error'}
@@ -122,11 +138,6 @@ async def evaluate(cases, select, verify_contracts):
     for number in (1, 2):
         failures = await asyncio.to_thread(verify_contracts)
         rows = [await score(case, select, failures) for case in cases]
-        for row in rows:
-            if row['id'] in COVERAGE_GAPS:
-                row['partial_assertion_passed'] = row['passed']
-                row['passed'] = False
-                row['coverage_gap'] = COVERAGE_GAPS[row['id']]
         grounded = [row['passed'] for row in rows if row['category'] == 'grounded']
         abstain = [row['passed'] for row in rows if row['category'] == 'no_evidence']
         passed = (sum(grounded) / len(grounded) >= .9 and sum(abstain) / len(abstain) >= .9
@@ -190,6 +201,9 @@ def main():
               'prompt_version': qa_provider.PROMPT_VERSION,
               'model': 'deterministic-fixture' if args.fixture else os.environ['QA_MODEL_MODEL'],
               'parameters': {'max_tokens': 64, 'selection_timeout_seconds': 30, 'retries': 0,
+                             'thinking': ('fixture' if args.fixture else
+                                          qa_provider.select_parameters(qa_provider.configuration('QA_MODEL')[0])
+                                          .get('thinking', {}).get('type', 'provider_default')),
                              'query_embedding_calls': 0, 'provider_call_budget': 12},
               'rounds': result, 'passed': all(row['passed'] for row in result)}
     with args.output.open('x', encoding='utf-8') as output:

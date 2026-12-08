@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 from backend.app import qa_provider
 from backend.app.async_tasks.service import connect, submit
 from backend.app.main import app
+from tests.integration.test_reservation_api import booking  # noqa: F401
 from worker import tasks
 
 
@@ -134,3 +135,34 @@ def test_no_evidence_scenarios(qa, monkeypatch, scenario):
     response = events(client.post(path, headers=headers[0], json={'question': query}))
     assert response[-2][1] == {'items': []}
     assert response[-1][1] == {'status': 'insufficient_evidence'}
+
+
+def test_conversation_is_private_to_its_owner(booking, monkeypatch):  # noqa: F811
+    request, _, _, _ = booking
+    owner_reply = request('POST', '/conversations', key='private-owner')
+    assert owner_reply.status_code == 201
+    path = '/conversations/' + owner_reply.json()['conversation_id'] + '/messages'
+    ids = [owner_reply.json()['conversation_id']]
+    calls = []
+
+    async def no_vector(question):
+        calls.append(question)
+        return None
+
+    monkeypatch.setattr(qa_provider, 'embedding', no_vector)
+    question = {'question': 'unknownmaterialfixture'}
+    try:
+        for stranger in ('colleague', 'admin', 'foreign'):
+            other = request('POST', '/conversations', who=stranger, key='private-owner')
+            assert other.status_code == 201
+            ids.append(other.json()['conversation_id'])
+            assert ids[-1] not in ids[:-1]
+            denied = request('POST', path, who=stranger, payload=question)
+            assert denied.status_code == 404 and denied.json()['code'] == 'not_found'
+        assert calls == []
+        accepted = events(request('POST', path, payload=question))
+        assert accepted[-1][1] == {'status': 'insufficient_evidence'}
+        assert calls == [question['question']]
+    finally:
+        with connect() as db:
+            db.execute('DELETE FROM conversations WHERE id=ANY(%s::uuid[])', (ids,))

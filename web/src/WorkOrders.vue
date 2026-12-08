@@ -10,6 +10,7 @@ const props = defineProps<{api: (path: string, options?: RequestInit) => Promise
 const devices = ref<Device[]>([]), tickets = ref<Ticket[]>([])
 const selected = ref<Ticket>(), draft = ref<Draft>()
 const device = ref(''), symptom = ref(''), troubleshooting = ref('')
+const noteMode = ref(false), note = ref('')
 const process = ref(''), resolution = ref(''), closing = ref('')
 const busy = ref(false), error = ref(''), message = ref('')
 const labels: Record<string, string> = {pending: '待处理', in_progress: '处理中', resolved: '已解决', closed: '已关闭'}
@@ -39,7 +40,9 @@ async function refresh() { tickets.value = (await props.api('/work-orders')).ite
 
 async function prepare() {
   await run(async () => {
-    draft.value = await write('/work-orders', {device_id: device.value, symptom: symptom.value, troubleshooting: troubleshooting.value})
+    draft.value = noteMode.value
+      ? await write('/work-orders/draft-from-note', {device_id: device.value, note: note.value})
+      : await write('/work-orders', {device_id: device.value, symptom: symptom.value, troubleshooting: troubleshooting.value})
     confirmationKey = crypto.randomUUID()
     message.value = ''
   })
@@ -55,7 +58,7 @@ async function submit() {
       body: JSON.stringify({confirmation_token: value.confirmation_token}),
       headers: {'Content-Type': 'application/json', 'Idempotency-Key': confirmationKey}})
     discard()
-    symptom.value = ''; troubleshooting.value = ''; message.value = '报修已提交。'
+    symptom.value = ''; troubleshooting.value = ''; note.value = ''; message.value = '报修已提交。'
     await refresh()
   })
 }
@@ -104,8 +107,14 @@ onMounted(() => void run(async () => {
           <option v-for="item in devices" :key="item.device_id" :value="item.device_id">{{ item.name }}</option>
         </select>
       </label>
-      <label>故障现象<textarea v-model="symptom" maxlength="2000" required /></label>
-      <label>已做排查（可填写尚未排查）<textarea v-model="troubleshooting" maxlength="2000" required /></label>
+      <label><input v-model="noteMode" type="checkbox" /> 使用故障说明生成草稿</label>
+      <label v-if="noteMode">故障说明（可另起一行注明“已做排查：”）
+        <textarea v-model="note" maxlength="4000" required />
+      </label>
+      <template v-else>
+        <label>故障现象<textarea v-model="symptom" maxlength="2000" required /></label>
+        <label>已做排查（可填写尚未排查）<textarea v-model="troubleshooting" maxlength="2000" required /></label>
+      </template>
       <button :disabled="busy">预览报修</button>
     </form>
     <p v-else-if="!busy">暂无可报修设备。</p>
