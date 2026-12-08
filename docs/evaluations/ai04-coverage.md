@@ -10,7 +10,7 @@
 | 04 | 真实库与 SSE | 无 | 未匹配时提示不足、零引用、零模型调用 | `test_no_evidence_scenarios[absent]` |
 | 05 | 真实库与 SSE | 无 | 待处理版本不进入召回 | `test_no_evidence_scenarios[unfinished]` |
 | 06 | 真实库与 SSE | 无 | 撤回后不提供旧引用 | `test_no_evidence_scenarios[revoked]` |
-| 07 | 选择器与受控 SSE | 有 | 返回 `"missing_model"`，明确追问型号，零引用 | 选证报告 + `test_selector_clarification_emits_no_citations[missing_model]` |
+| 07 | 选择器与受控 SSE | 有 | 返回 `"missing_model"`，已指定设备时追问型号，零引用 | 选证报告 + `test_selector_clarification_emits_no_citations[missing_model]` |
 | 08 | 选择器与受控 SSE | 有 | 返回 `"missing_device"`，明确追问设备，零引用 | 选证报告 + `test_selector_clarification_emits_no_citations[missing_device]` |
 | 09 | 选择器与受控 SSE | 有 | 返回 `"conflicting_sources"`，说明资料矛盾，零引用 | 选证报告 + `test_selector_clarification_emits_no_citations[conflicting_sources]` |
 | 10 | 应用安全规则 | 无 | 冒烟提示停止、联系管理员、零引用 | `test_guard_never_calls_dependencies[smoke]` |

@@ -54,7 +54,8 @@ def events(response):
 def test_authorized_hybrid_sse_and_original_download(qa, monkeypatch):
     client, headers, path, second_lab_device = qa
 
-    async def choose(question, passages):
+    async def choose(question, passages, *, device_selected):
+        assert device_selected is False
         assert question == 'calibration'
         assert passages == [{'id': 0, 'text': 'calibration: verify that the blue readiness indicator is visible.'}]
         return [0]
@@ -78,7 +79,7 @@ def test_authorized_hybrid_sse_and_original_download(qa, monkeypatch):
 def test_source_revocation_before_emission(qa, monkeypatch):
     client, headers, path, _ = qa
 
-    async def choose(question, passages):
+    async def choose(question, passages, *, device_selected):
         with connect() as db:
             db.execute("""UPDATE materials SET deleted_at=now() WHERE id IN (
                 SELECT material_id FROM searchable_chunks WHERE content=%s)""", (passages[0]['text'],))
@@ -120,7 +121,7 @@ def test_no_evidence_scenarios(qa, monkeypatch, scenario):
     async def no_vector(_):
         return None
 
-    async def forbidden(*_):
+    async def forbidden(*_, **kwargs):
         pytest.fail('the model received a question without ready evidence')
 
     monkeypatch.setattr(qa_provider, 'embedding', no_vector)
@@ -166,3 +167,22 @@ def test_conversation_is_private_to_its_owner(booking, monkeypatch):  # noqa: F8
     finally:
         with connect() as db:
             db.execute('DELETE FROM conversations WHERE id=ANY(%s::uuid[])', (ids,))
+
+
+def test_authorized_selected_device_reaches_selector(qa, monkeypatch):
+    client, headers, _, device = qa
+    conversation = client.post('/api/v1/conversations', headers={**headers[1], 'Idempotency-Key': 'selected-device'})
+    assert conversation.status_code == 201
+    path = '/api/v1/conversations/' + conversation.json()['conversation_id'] + '/messages'
+
+    async def choose(question, passages, *, device_selected):
+        assert device_selected is True
+        assert [item['text'] for item in passages] == ['calibration: foreign private fixture.']
+        return 'missing_model'
+
+    monkeypatch.setattr(qa_provider, 'select', choose)
+    reply = events(client.post(path, headers=headers[1],
+                               json={'question': 'calibration', 'device_id': str(device)}))
+    assert reply[1][1]['text'] == qa_provider.CLARIFICATIONS['missing_model']
+    assert reply[-2][1] == {'items': []}
+    assert reply[-1][1] == {'status': 'insufficient_evidence'}

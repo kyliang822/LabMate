@@ -37,6 +37,7 @@ QA = 'tests/integration/test_qa_sse.py'
 MCP = 'tests/integration/test_mcp_t11.py'
 RES = 'tests/integration/test_reservation_api.py'
 WORK = 'tests/integration/test_work_orders.py'
+MODEL_CASES_WITH_SELECTED_DEVICE = {'07', '09'}
 CONTRACTS = {
     '04': QA + '::test_no_evidence_scenarios[absent]',
     '05': QA + '::test_no_evidence_scenarios[unfinished]',
@@ -104,7 +105,8 @@ async def score(case, select, failures):
             if passages:
                 async with asyncio.timeout(30):
                     choices, usage = await select(MODEL_QUESTIONS.get(key, case['fixture_scenario']),
-                                                  [{'id': i, 'text': t} for i, t in enumerate(passages)])
+                                                  [{'id': i, 'text': t} for i, t in enumerate(passages)],
+                                                  device_selected=key in MODEL_CASES_WITH_SELECTED_DEVICE)
             else:
                 choices, usage = [], None
             is_list = isinstance(choices, list)
@@ -119,6 +121,7 @@ async def score(case, select, failures):
                     'valid_citations': valid or clarification is not None,
                     'source_ids': choices if valid else ([] if clarification else None),
                     'clarification': clarification, 'usage': usage, 'test': test,
+                    'device_selected': key in MODEL_CASES_WITH_SELECTED_DEVICE,
                     'reason': ('contract_failed_or_timed_out' if contract_failed else
                                None if model_passed else 'incorrect_source_selection_or_refusal')}
         except (TimeoutError, qa_provider.ModelFailure) as exc:
@@ -148,9 +151,10 @@ async def evaluate(cases, select, verify_contracts):
     return rounds
 
 
-async def fixture_selection(question, passages):
+async def fixture_selection(question, passages, *, device_selected=False):
     for key, (texts, expected) in MODEL_CASES.items():
-        if [item['text'] for item in passages] == texts:
+        if ([item['text'] for item in passages] == texts
+                and device_selected == (key in MODEL_CASES_WITH_SELECTED_DEVICE)):
             return expected, None
     raise qa_provider.ModelFailure('unmapped_fixture')
 

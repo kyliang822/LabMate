@@ -89,7 +89,8 @@ async def answer(actor, query, request_id):
                 if rows:
                     async with asyncio.timeout(FIRST_SECONDS):
                         refs = await qa_provider.select(question, [
-                            {'id': i, 'text': row['content']} for i, row in enumerate(rows)])
+                            {'id': i, 'text': row['content']} for i, row in enumerate(rows)
+                        ], device_selected=query.device_id is not None)
                 if isinstance(refs, str) and refs in qa_provider.CLARIFICATIONS:
                     sections, citations, result = [qa_provider.CLARIFICATIONS[refs]], [], 'insufficient_evidence'
                 else:

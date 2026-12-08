@@ -15,6 +15,9 @@ def test_two_fixture_rounds_preserve_missing_browser_evidence(monkeypatch):
         assert result['grounded'] == [3, 3] and result['no_evidence'] == [3, 3]
         assert result['cases'][0]['source_ids'] == [0]
         assert result['cases'][6]['clarification'] == 'missing_model'
+        assert result['cases'][6]['device_selected'] is True
+        assert result['cases'][7]['clarification'] == 'missing_device'
+        assert result['cases'][7]['device_selected'] is False
         assert all(row['passed'] for row in result['cases'][:-1])
         assert result['cases'][-1]['mode'] == 'browser_controlled_sse'
         assert result['passed'] is False
@@ -23,10 +26,10 @@ def test_two_fixture_rounds_preserve_missing_browser_evidence(monkeypatch):
 def test_selector_failure_and_unsafe_source_are_not_counted_green():
     case = {'id': '01', 'category': 'grounded', 'fixture_scenario': 'fixture'}
 
-    async def unavailable(*args):
+    async def unavailable(*args, **kwargs):
         raise qa_provider.ModelFailure('model_unavailable')
 
-    async def bad_source(*args):
+    async def bad_source(*args, **kwargs):
         return [19], {'completion_tokens': 3}
 
     failure = asyncio.run(eval_live.score(case, unavailable, set()))
