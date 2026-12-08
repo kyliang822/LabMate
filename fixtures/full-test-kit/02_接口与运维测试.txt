@@ -1,0 +1,112 @@
+LabMate 接口与运维测试补充
+
+本文件是手动测试步骤，不是已通过报告。只使用虚构账号和专用测试资源。业务写必须由本人核对草稿并确认；不得把模型文本当确认凭证。不要在日常正在使用的服务上进行停机/无效密钥/恢复覆盖实验。
+
+一、Swagger准备（测试A01～A10）
+1. 打开 http://localhost:8000/docs。当前nginx只代理/api/，所以8080/docs不会打开接口文档。
+2. 找POST /api/v1/auth/login，Try it out，输入自己的演示用户名和密码并Execute。
+3. 只在自己的浏览器复制返回的access_token值，点页顶Authorize粘贴Token值。HTTPBearer框会补Bearer，不要重复添加。
+4. GET /api/v1/auth/me确认角色。切换账号时重新登录并重新Authorize，避免拿旧Token测试另一身份。Token不得贴到聊天/记录中。
+5. GET /api/v1/devices取实际device_id；记录本次设备/工单/草稿/资料/任务ID，ID不是名称。
+6. 请求需要Idempotency-Key时填写本次独立键，例如manual-device-001；同一次超时重试用原键、原正文，新操作换键。同键换参数应409。
+7. 以下尖括号或日期占位符都要替换成实际值。不要把示例原样作为有效ID/日期发送。
+
+二、设备、区间与权限
+GET /devices/{id}：查看version、future_reservations。
+PUT /devices/{id}示例正文（version必须用刚读取的实际整数）：
+{
+  "name": "演示投影仪 A01",
+  "model": "LM-PJ-A01",
+  "location": "虚构实验楼 A-101",
+  "state": "available",
+  "version": 1
+}
+先按实际版本更新一次，再保留同旧版本改一个字段、用另一个键提交，预期409。不应覆盖第一次结果。
+同键同负载重发应返回原结果；同键异参409。不要用别人的设备做并发实验。
+普通userA1尝试POST /devices应403，adminB读A设备ID应404，未Authorize访问保护接口应401。
+可用性路径GET /devices/{id}/availability，时区示例“实际明天日期T10:00:00+08:00”，在Swagger参数框直接填+08:00，勿省略时区。
+占用路径GET /devices/{id}/schedule。反向区间、无时区或超过31天应422；仅输出时间段，无预约人身份。
+
+三、预约与确认幂等（仅本人的测试草稿）
+1. POST /reservations，填设备ID和未占用未来区间，带本次草稿键。返回201只表示草稿产生，不是正式预约。
+{
+  "device_id": "<实际设备UUID>",
+  "start_at": "<实际明天日期>T16:00:00+08:00",
+  "end_at": "<实际明天日期>T17:00:00+08:00"
+}
+2. 核对preview与expires_at；GET /reservations检查没有这次新记录。
+3. 本人同意后POST /action-drafts/{draft_id}/confirm，新确认键，正文：
+{"confirmation_token":"<服务端实际返回的凭证，勿放入测试记录>"}
+4. 同确认键同正文再次Execute，返回原结果；GET列表确认没有重复业务记录。
+5. 用另一个键再消费已确认草稿，预期409。另生成专用新草稿，改为64个零的错误凭证，预期403，不写入业务。
+6. 预约取消仍由POST /reservations/{id}/cancel生成草稿，管理员正文需reason，再本人核对调用confirm。
+7. 不能只断言HTTP200：核对设备ID/日期/时间/状态、有效记录增量；审计和事务副作用由真实库自动化测试进一步验证。
+
+四、任务、资料列表和版本（基础问答完成后再测）
+1. 用原上传管理员GET /tasks，找到自己保存的task_id。GET /tasks/{id}可看stage、cycle、错误、次数与终态。
+2. 用userA1查管理员的同一任务ID应404；同实验室就绪资料的原文下载可以允许，不要混淆任务所有者与资料知识共享范围。
+3. GET /materials返回当前就绪资料；选择投影仪使用指导那份，记material_id和version。
+4. 在POST /materials中上传advanced-materials/投影仪A01_替换版本v2.txt；device_id选原设备UUID，material_id必须填第3步原资料ID，使用新上传键。
+   不填写material_id只会新增另一份资料，不是替换旧版；同时上传两份相互矛盾资料会影响问答。
+5. 等新任务ready；GET /materials核对同material_id版本增加。新会话重新问就绪标记，当前应据新资料回答绿色三角。
+6. GET /materials/{material_id}/versions/{旧version}/original，应下载旧版蓝色圆点文档，而非偷偷指向新版。跨实验室换Authorize应404。
+7. 最后将materials/01_A_投影仪_使用指导.txt用同material_id再次上传，生成下一版恢复原内容。版本号继续增加，不倒退/删除历史。
+8. 原文接口有历史版本响应头标识，但下载文件本身不一定加“历史版本”文字。网页目前没有专门的资料版本管理界面。
+9. 当前没有正式资料删除API或网页按钮，不把直接改数据库deleted_at当成已提供的用户功能。
+
+五、关键词、旧子技能和配置
+GET /search参数q=晨星蓝点、device_id=投影仪实际ID，预期返回授权且已就绪的片段。
+POST /skills/material-guide：
+{"query":"晨星蓝点","device_id":"<实际投影仪UUID>"}
+应返回run_id、授权出处与mode=authorized_source_excerpts; no LLM generation。它是旧版无LLM资料查询子技能，不是网页SSE问答。
+GET /skill-runs/{run_id}由原执行者成功读取；其他同实验室用户也应404。
+GET /ai-config保存assistant_name/prompt_prefix/result_limit和version，管理员PUT /ai-config：
+{"version":0,"assistant_name":"测试资料助手","prompt_prefix":"以下是测试环境授权资料，请核对出处。","result_limit":2}
+version要替换成实际值，并带Idempotency-Key。调用material-guide观察名称/notice/条数；旧version更新409，普通用户更新403。
+测试结束用最新version恢复原文案与条数，不能拿旧version恢复。该接口不会改变QA_MODEL_MODEL/API_KEY或嵌入配置。
+GET /assistant/skills可读三项新技能名称、版本、允许工具等元数据；网页不提供修改技能JSON的入口。
+
+六、工单非法转换
+POST /work-orders先产生专用草稿，经本人确认后得到pending工单；不要用已关闭工单伪造测试前提。
+PATCH /work-orders/{id}/status正文含version与目标status。pending直接请求closed应409且原状态不变。
+合法接单：{"version":<实际整数>,"status":"in_progress"}。
+之后解决需process/resolution，关闭需closing_note。用同旧version再改一次应409。
+普通用户不能改变状态；跨实验室/其他所有者资源应按范围拒绝。每次失败后GET详情确认状态/version/history没有错误增加。
+
+七、MCP如何测试
+网页自然语言入口选择操作并提取参数；不是任意工具的自由聊天循环。
+API容器配置MCP_BASE_URL=http://mcp:8001/mcp，API与mcp使用同一个LABMATE_MCP_SERVICE_KEY（至少32字符）。密钥不得发送给模型或浏览器。
+配置修改后需要更新相应容器环境，普通restart不重新读取.env；在独立栈用docker compose up -d api mcp应用变更。
+执行N01/N03并看docker compose logs --tail=100 mcp，确认有query_availability/create_reservation/create_work_order等调用及结果码。只看“页面成功”不能证明经过MCP。
+独立MCP六工具：query_devices、query_availability、create_reservation、cancel_reservation、create_work_order、query_work_order_status。其中设备/状态查询与取消可由协议集成测试覆盖，网页不为每个协议工具单独提供按钮。
+模型不能提供确认凭证。可信宿主只有在真实用户核对点击后才注入批准；写操作复用原业务服务，数据库没有原子command时工具假成功被拒绝。
+协议schema、缺服务凭据、缺用户Token、伪造批准、工具超时和重复确认等详见tests/integration/test_mcp_t11.py与test_assistant_mcp.py，可用独立测试库执行，不应在日常使用栈伪造身份试写。
+
+八、自动化检查（独立测试库，不用业务库跑pytest）
+Compose测试服务可以复用PostgreSQL实例但使用独立labmate_test库。若用户名仍为默认labmate，首次创建：
+  docker compose exec postgres createdb -U labmate labmate_test
+已存在时不要删除重建；用户名变更时同步调整-U。随后：
+  docker compose --profile test run --rm --build tests
+这只执行Python单元/集成测试；不是完整make check。测试用虚构随机数据，部分模型/嵌入使用替身。
+完整本机门禁需本机Python/Node/npm与独立PG库，按README安装依赖后：
+  make check PYTHON=<你的虚拟环境Python路径>
+必须在命令环境先正确设置指向独立测试库的DATABASE_URL；这里不提供业务库连接串或密码。
+浏览器：先安装浏览器依赖，见README；本机有Chrome时：
+  BROWSER_CHANNEL=chrome make test-browser PYTHON=<你的虚拟环境Python路径>
+记录实际退出码、版本和用例数，不把示例占位符原样执行。不能用只跑unit代替真实库并发/回滚测试。
+
+九、故障注入：另建隔离演示环境，并先记录恢复方法
+- Worker停启：docker compose stop worker；上传advanced-materials中随机词TXT，记录202和task_id；docker compose start worker；观察原任务接续到ready。API数据库就绪接口仍可能200，不能据此说worker也正常。
+- 嵌入失败：仅在隔离栈临时使用无效的测试嵌入配置并重建worker，上传专用TXT等待failed；恢复原正确配置并重建worker，用原上传管理员对同task_id点击“原因修正后重试”。不在主环境替换真实API密钥。
+- MCP失败：仅在隔离栈stop mcp，测试一个新自然语言预约应明确失败，不假成功；start mcp恢复。报修草稿整理可以不调用MCP，确认才调用，测试时区分阶段。
+- 重投：隔离栈可以docker compose exec publisher python -m scripts.redeliver_task <本次测试task_id>，随后核对切片及就绪审计无重复。这是任务消息探针，不是代人提交预约/报修。
+- 陈旧任务恢复：先docker compose exec publisher python -m scripts.recover_tasks做dry-run；至少15分钟以上陈旧阈值，活跃worker锁应跳过。只有核对本次隔离任务后才考虑--apply，避免擅自处理其他任务。
+- 持久化：记录本次资料原文、预约和工单，docker compose stop，再docker compose up -d。不要down -v，不删除卷，不重新初始化账号。重新登录后核对记录仍存在。
+- 备份恢复：按仓库docs/runbooks/t12-recovery.md，在第二套空库/空上传卷恢复；不要把恢复文件覆盖日常库。备份含认证材料，必须保存在受限路径且不入Git。
+- 监测与告警：scripts/observe_acceptance.py是运维脚本，不是网页仪表盘入口；运行先用--help查看输出与私密凭据参数，只有真实通知和恢复事件留证后才记通过。
+
+十、发布验收与当前限制
+make check-security要求Git历史、实际构建产物、实际运行日志及依赖审计；当前副本若无.git须记录阻塞。
+make eval-live要求隔离评测库、真实HTTPS模型配置与两轮结果；不能以替身或本数据包的问题表冒充真实评测。
+make release-check还包含浏览器、安全与真实模型检查，另一成员复核单独留存。未做真实恢复或压测，不写“可生产部署”。
+完整功能清单中的运维、审计、数据库约束是后台能力，不是每一项都有网页按钮；缺入口的功能不要自己假定已实现。

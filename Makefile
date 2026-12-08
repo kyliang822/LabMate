@@ -1,17 +1,46 @@
 PYTHON ?= python3
 
-.PHONY: migrate test-async check-async check
+.PHONY: migrate test-unit test-async check-local check-async check-security check
 migrate:
 	$(PYTHON) -m scripts.migrate
 
-test-async:
-	$(PYTHON) -m pytest -q tests/unit/test_async_validation.py tests/integration/test_async_foundation.py
+test-unit:
+	$(PYTHON) -m pytest -q tests/unit
 
-check-async:
-	$(PYTHON) -m ruff check backend/app/main.py backend/app/async_tasks scripts tests/unit/test_async_validation.py tests/integration/test_async_foundation.py
+test-async:
+	$(PYTHON) -m pytest -q tests/unit tests/integration
+
+check-local:
+	$(PYTHON) -m ruff check backend worker scripts tests ai_service mcp_server
+	$(MAKE) test-unit PYTHON=$(PYTHON)
+	npm --prefix web run build
+	node tests/e2e/session-policy.mjs
+
+check-async: check-local
 	$(MAKE) test-async PYTHON=$(PYTHON)
 
-# TEST-04 full-project gate must not succeed on a partial implementation.
+check-security:
+	$(PYTHON) -m scripts.check_security
+
+# TEST-04 code gate; release evidence is checked separately.
 check: check-async
-	@echo 'BLOCKED: frontend/build, remaining business integration and AI contract gates are not implemented.'
-	@exit 1
+
+.PHONY: release-check
+release-check:
+	$(MAKE) check PYTHON=$(PYTHON)
+	$(MAKE) test-browser PYTHON=$(PYTHON)
+	$(MAKE) check-security PYTHON=$(PYTHON)
+	$(MAKE) eval-live PYTHON=$(PYTHON)
+
+.PHONY: eval-live
+eval-live:
+	$(PYTHON) -m scripts.eval_live $(EVAL_ARGS)
+
+.PHONY: test-browser
+test-browser:
+	npm --prefix web run build
+	$(PYTHON) -m pytest -q tests/browser
+
+.PHONY: check-course8
+check-course8:
+	$(PYTHON) -m scripts.course_async_acceptance --output $(COURSE_EVIDENCE)

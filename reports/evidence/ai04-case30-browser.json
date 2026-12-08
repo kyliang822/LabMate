@@ -1,0 +1,9 @@
+{
+  "before": "calibration: verify the blue demo indicator.",
+  "after": "calibration: verify the blue demo indicator.",
+  "incomplete": true,
+  "stop_button_hidden": true,
+  "component_sha256": "912701b1365860b62cc850c459e0cbf9fbefb7a46632af2cf7d95136f08d03ea",
+  "provider": "deterministic fixture, actual API and PostgreSQL",
+  "viewport": "390x844"
+}

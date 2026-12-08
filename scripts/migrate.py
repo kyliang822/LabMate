@@ -11,7 +11,7 @@ def main():
         conn.execute('SELECT pg_advisory_xact_lock(80301)')
         conn.execute('CREATE TABLE IF NOT EXISTS schema_migrations (name text PRIMARY KEY, digest text NOT NULL)')
         for path in sorted(Path('migrations').glob('*.sql')):
-            sql = path.read_text()
+            sql = path.read_text(encoding='utf-8')
             digest = hashlib.sha256(sql.encode()).hexdigest()
             row = conn.execute('SELECT digest FROM schema_migrations WHERE name=%s', (path.name,)).fetchone()
             if row:

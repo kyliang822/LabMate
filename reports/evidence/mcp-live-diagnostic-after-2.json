@@ -1,0 +1,38 @@
+{
+  "mode": "real provider; real isolated PostgreSQL/MCP; no knowledge documents; embedding skipped",
+  "calls": [
+    {
+      "tool_messages": 0,
+      "declared_tools": 2
+    }
+  ],
+  "events": [
+    {
+      "event": "event: error",
+      "data": {
+        "code": "managed_answer_unavailable",
+        "reason": "model_output_limit",
+        "stage": "model_round_1",
+        "request_id": "0b2469e1-c7a4-4e77-8680-ce7ff40af133",
+        "message": "回答未完成（model_output_limit），请稍后重试；请求标识：0b2469e1-c7a4-4e77-8680-ce7ff40af133。未执行任何未经确认的业务写入。"
+      }
+    },
+    {
+      "event": "event: done",
+      "data": {
+        "status": "error"
+      }
+    }
+  ],
+  "audit": {
+    "usage": {
+      "model_calls": 1,
+      "failure_code": "model_output_limit",
+      "failure_stage": "model_round_1",
+      "tool_attempts": 0,
+      "provider_usage_reported": false
+    },
+    "result": "error"
+  },
+  "business_writes": 0
+}

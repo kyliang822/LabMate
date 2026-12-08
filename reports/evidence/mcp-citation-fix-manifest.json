@@ -1,0 +1,34 @@
+{
+  "commit": null,
+  "source_sha256": {
+    "backend/app/managed_answer.py": "d0ef1c6e8d8b525413c61895ed73918c1e44ef866b53a9c29f215abcbdfd53cc",
+    "backend/app/qa_provider.py": "356718339017a0231bf678f7620d4523298ac433e2708f843d4f3e70b5605b0a",
+    "ai_service/agent/registered_mcp.py": "494d3c1aa5b2f228a1b5e1e68f17b4603e29c7bdc2af61d51f4e1bb5eb64ee2c",
+    "web/src/QuestionAnswer.vue": "67db63245eb844fb6e56a62aa63f8380b12ef76d8d83ebd6a0f430c919d82376",
+    "tests/unit/test_provider_stream.py": "bcb65f8df8561e421b42cb25f1eaec678549c138bda8e20c83ab7e3016b357f6",
+    "tests/integration/test_managed_engineering.py": "f1127c716fd36a924c00cc2316468263bb3003ce139a87288b738c4f5833ef60",
+    "tests/browser/test_business.py": "b383c05094876864db48181424ecc24a18c31a61a1757bffa6e288fcbe7f0c19",
+    "tests/e2e/business.mjs": "7e5c3214d8c0bddfc78717fca22cfda344712101dd1896144e04b9e89e33d984",
+    "tests/support/mcp_live_diagnostic.py": "570eba3384eb286ddc2c46d3567924008aeb1f31d1b856d22d4638256ddd85ef",
+    "openspec/changes/2026-12-08-mcp-answer-failure/spec.md": "a80bfe3531146d20938792851476c2c512cfefc89959bbcad144b323259bd1f3",
+    "docs/engineering-api.md": "57c3b0ccb470da17eb3aff162ea80fe92adda828e539ea484296a1dfb1ce88ed",
+    "docs/runbooks/course-engineering.md": "39a6b1463349851cd80f5cee8a879eb2367dd273490d2877dad623132c3796a1",
+    "docs/reviews/mcp-answer-failure.md": "9948ef5e441a088a84c9249760fe90cbf4fda6a1b8dd0fa4f2cd6754aae1cbba"
+  },
+  "local_activation": {
+    "api_ready": true,
+    "tool_citations_loaded": true,
+    "separate_sse_limits_loaded": true,
+    "web_asset": "index-B8XGFIYd.js",
+    "database_migrations_applied": false
+  },
+  "validation": {
+    "make_check": 125,
+    "browser": "passed; fixture model, actual MCP/API/PG",
+    "targeted_live_tool_rounds": [
+      true,
+      true
+    ],
+    "full_ai04": false
+  }
+}

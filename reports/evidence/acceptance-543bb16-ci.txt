@@ -1,0 +1,33 @@
+sha=543bb164867af2d0477f26f00b817ad67a92ce76; UTC=2026-12-06T08:17:26.9857170Z; GitHub Actions API
+run=https://github.com/kyliang822/LabMate/actions/runs/47626934678
+images success https://github.com/kyliang822/LabMate/actions/runs/47626934678/job/146010414380
+2026-12-06T08:15:48.8345292Z sha256:196cc9710da303291d4ff576301e3b30634e462efc7dc0c1df92aafbe7f639d8 ["labmate-api:543bb164867af2d0477f26f00b817ad67a92ce76"]
+2026-12-06T08:15:57.4211241Z sha256:7dcae046aab109626c5b679a4bd854fd4c60eba8704053209f200edfbddf78fe ["labmate-web:543bb164867af2d0477f26f00b817ad67a92ce76"]
+local success https://github.com/kyliang822/LabMate/actions/runs/47626934678/job/146010414677
+2026-12-06T08:16:12.6715454Z   "pip_audit_exit": 0,
+2026-12-06T08:16:12.6715868Z   "npm_audit_exit": 0,
+postgres failure https://github.com/kyliang822/LabMate/actions/runs/47626934678/job/146010414705
+2026-12-06T08:16:05.0123365Z 53 passed, 1 warning in 1.67s
+2026-12-06T08:16:05.2036823Z MISSING T03-T05: reservation create/cancel, confirmed drafts, overlap and replay tests
+2026-12-06T08:16:05.2057323Z MISSING T05-T06: repair submission, work-order state transitions and integration tests
+2026-12-06T08:16:05.2076695Z MISSING T07-T09/T13: grounded SSE, interruption, safety and fixed-model contract tests
+2026-12-06T08:16:05.2095321Z MISSING T11: MCP discovery, validation, timeouts and confirmation contract tests
+2026-12-06T08:16:05.2114122Z MISSING T12: complete product recovery evidence
+2026-12-06T08:16:05.2133238Z MISSING AI-04: separate make eval-live entry point and true-model evidence
+2026-12-06T08:16:05.2156909Z ##[error]Process completed with exit code 2.
+run=https://github.com/kyliang822/LabMate/actions/runs/47626938350
+local success https://github.com/kyliang822/LabMate/actions/runs/47626938350/job/146010426031
+2026-12-06T08:16:08.5641808Z   "pip_audit_exit": 0,
+2026-12-06T08:16:08.5642003Z   "npm_audit_exit": 0,
+images success https://github.com/kyliang822/LabMate/actions/runs/47626938350/job/146010426271
+2026-12-06T08:15:52.8268148Z sha256:78230deec1ac6fec8fec28569f2a3995e0a4f72cd9dea5675817780bbf067169 ["labmate-api:835bf24b95d772f79f3cbb2cac1b5bc4b6aedb71"]
+2026-12-06T08:16:01.8186533Z sha256:c7aaf03349a4c94bc70530e0200068907ecbb1d1d70b6b71f9939a7a02575af5 ["labmate-web:835bf24b95d772f79f3cbb2cac1b5bc4b6aedb71"]
+postgres failure https://github.com/kyliang822/LabMate/actions/runs/47626938350/job/146010426285
+2026-12-06T08:16:08.4897188Z 53 passed, 1 warning in 1.94s
+2026-12-06T08:16:08.5823882Z MISSING T03-T05: reservation create/cancel, confirmed drafts, overlap and replay tests
+2026-12-06T08:16:08.5844402Z MISSING T05-T06: repair submission, work-order state transitions and integration tests
+2026-12-06T08:16:08.5863887Z MISSING T07-T09/T13: grounded SSE, interruption, safety and fixed-model contract tests
+2026-12-06T08:16:08.5883055Z MISSING T11: MCP discovery, validation, timeouts and confirmation contract tests
+2026-12-06T08:16:08.5902658Z MISSING T12: complete product recovery evidence
+2026-12-06T08:16:08.5922309Z MISSING AI-04: separate make eval-live entry point and true-model evidence
+2026-12-06T08:16:08.5944845Z ##[error]Process completed with exit code 2.

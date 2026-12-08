@@ -1,0 +1,340 @@
+{
+  "commit": "6f128c8c741bdb2168f734d63e6c2e418997aa90",
+  "environment": "Isolated Docker engine 29.8.0, PostgreSQL 16/pgvector, ready chunks=2",
+  "utc": "2026-12-06T08:12:07.285554+00:00",
+  "parameters": {
+    "requests_per_path": 20,
+    "concurrency": 4,
+    "upload_bytes": 39,
+    "upload_sha256": "c8855332bc31a43f09dcbf9669de66a79e260369faaf411cca657ece06d65f35",
+    "task_id": "f32bc3c5-37ce-4830-bd7e-50fbbbd0273f",
+    "material_id": "030674fa-451f-4d9e-add3-374d9e6d97cf",
+    "query": "Fictional device evidence"
+  },
+  "operations": {
+    "query": {
+      "throughput_per_second": 52.221206293460774,
+      "success_throughput_per_second": 52.221206293460774,
+      "error_rate": 0.0,
+      "success_p95_seconds": 0.08427391700001863,
+      "samples": [
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08045169700005772
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08427391700001863
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08662400299999717
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08424988599995231
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07759521999992103
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.0791594580000492
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07922702999997
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07983328500006337
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07143458800010194
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07138237699996353
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07199647300001288
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.0718029590000242
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07011666100004277
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.06907619900005102
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07309213899998213
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.06927887599999849
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07298613300008583
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.0663955420000093
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07097547600005782
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.06875120800009427
+        }
+      ]
+    },
+    "search": {
+      "throughput_per_second": 45.43406862958349,
+      "success_throughput_per_second": 45.43406862958349,
+      "error_rate": 0.0,
+      "success_p95_seconds": 0.10174140900005568,
+      "samples": [
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.0996745129999681
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.10174140900005568
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.09542861099998845
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.10440022599993881
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08561637900004371
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.0886883079999734
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07714993100000811
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08395313300002272
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.0869152599999552
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.09584613200001968
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08895353299999442
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08416445699992892
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07711395399996945
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07991592400003356
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08082558399996742
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08300492199998644
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07804282899996906
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.08347823799999787
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07289598499994554
+        },
+        {
+          "status": 200,
+          "valid": true,
+          "seconds": 0.07756902400001309
+        }
+      ]
+    },
+    "submit": {
+      "throughput_per_second": 35.72133665961897,
+      "success_throughput_per_second": 35.72133665961897,
+      "error_rate": 0.0,
+      "success_p95_seconds": 0.14607024899999033,
+      "samples": [
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.14484280299996044
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.13577748499994868
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.14812792600002922
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.14607024899999033
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.0994448569999804
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.111628357000086
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.11034152500008076
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.09954243100003168
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.10193744299999707
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.09597844500001429
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.1038039249999656
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.09796921600002406
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.0930901490000906
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.10458139200000005
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.10982947699994838
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.10179175900009341
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.09513608500003556
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.09400339599994822
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.08834218899994539
+        },
+        {
+          "status": 202,
+          "valid": true,
+          "seconds": 0.09143268699995133
+        }
+      ]
+    }
+  }
+}

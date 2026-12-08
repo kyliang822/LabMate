@@ -16,7 +16,8 @@ from scripts.migrate import main as migrate
 
 @pytest.fixture
 def setup(tmp_path, monkeypatch):
-    assert os.environ.get('DATABASE_URL'), 'DATABASE_URL must point at an isolated PostgreSQL test DB'
+    if not os.environ.get('DATABASE_URL'):
+        pytest.fail('DATABASE_URL must point at an isolated PostgreSQL test DB', pytrace=False)
     migrate()
     migrate()
     monkeypatch.setenv('UPLOAD_DIR', str(tmp_path))
@@ -34,10 +35,29 @@ def setup(tmp_path, monkeypatch):
         db.execute('INSERT INTO devices VALUES (%s,%s,%s)', (device, labs[1], 'fictional device'))
     yield tokens, device, tmp_path, users
     with connect() as db:
+        db.execute('DELETE FROM engineering_audit WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM conversations WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM reservation_commands WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM reservation_drafts WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM agent_skills WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM agent_materials WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM tutor_agents WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM managed_skills WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM discovered_tools WHERE server_id IN (SELECT id FROM mcp_servers WHERE lab_id=ANY(%s))',(labs,))
+        db.execute('DELETE FROM mcp_servers WHERE lab_id=ANY(%s)',(labs,))
+        db.execute('DELETE FROM skill_runs WHERE actor_id=ANY(%s)', (users,))
+        db.execute('DELETE FROM ai_config_audit WHERE user_id=ANY(%s)', (users,))
+        db.execute('DELETE FROM ai_config_commands WHERE user_id=ANY(%s)', (users,))
+        db.execute('DELETE FROM ai_configs WHERE lab_id=ANY(%s)', (labs,))
+        db.execute('DELETE FROM task_commands WHERE user_id=ANY(%s)', (users,))
+        db.execute('DELETE FROM task_dead_letters WHERE task_id IN (SELECT id FROM async_tasks WHERE user_id=ANY(%s))', (users,))
+        db.execute('UPDATE materials SET current_version_id=NULL WHERE owner_id=ANY(%s)', (users,))
+        db.execute('DELETE FROM material_chunks WHERE version_id IN (SELECT id FROM material_versions WHERE owner_id=ANY(%s))', (users,))
         db.execute('DELETE FROM task_audit WHERE actor_id=ANY(%s)', (users,))
         db.execute('DELETE FROM task_outbox WHERE task_id IN (SELECT id FROM async_tasks WHERE user_id=ANY(%s))', (users,))
         db.execute('DELETE FROM async_tasks WHERE user_id=ANY(%s)', (users,))
         db.execute('DELETE FROM material_versions WHERE owner_id=ANY(%s)', (users,))
+        db.execute('DELETE FROM materials WHERE owner_id=ANY(%s)', (users,))
         db.execute('DELETE FROM access_tokens WHERE user_id=ANY(%s)', (users,))
         db.execute('DELETE FROM app_users WHERE id=ANY(%s)', (users,))
         db.execute('DELETE FROM devices WHERE id=%s', (device,))
@@ -86,8 +106,8 @@ def test_concurrent_submission_and_constraints(setup):
         with pytest.raises(psycopg.errors.UniqueViolation) as duplicate:
             with db.transaction():
                 new_material = uuid.uuid4()
-                db.execute('''INSERT INTO material_versions(id,lab_id,owner_id,storage_key,sha256,media_type)
-                    SELECT %s,lab_id,owner_id,%s,sha256,media_type FROM material_versions WHERE id=%s''',
+                db.execute('''INSERT INTO material_versions(id,lab_id,owner_id,storage_key,sha256,media_type,material_id,version)
+                    SELECT %s,lab_id,owner_id,%s,sha256,media_type,material_id,version+1 FROM material_versions WHERE id=%s''',
                     (new_material, str(uuid.uuid4()), task['material_id']))
                 db.execute('''INSERT INTO async_tasks(id,material_id,user_id,lab_id,idempotency_key,payload_hash)
                     SELECT %s,%s,user_id,lab_id,idempotency_key,payload_hash FROM async_tasks WHERE id=%s''',
@@ -109,3 +129,21 @@ def test_outbox_rollback(setup):
         publish_once(Offline())
     with connect() as db:
         assert db.execute('SELECT published_at FROM task_outbox WHERE task_id=%s', (task,)).fetchone()['published_at'] is None
+
+
+def test_material_removal_is_scoped_and_idempotent(setup):
+    tokens, _, _, _ = setup
+    client = TestClient(app)
+    admin = {'Authorization': 'Bearer ' + tokens[0]}
+    member = {'Authorization': 'Bearer ' + tokens[1]}
+    assert post(tokens[0]).status_code == 202
+    materials = client.get('/api/v1/materials', headers=admin).json()['items']
+    path = '/api/v1/materials/' + materials[0]['material_id']
+    assert client.delete(path, headers=member).status_code == 403
+    assert client.delete(path, headers=admin).status_code == 200
+    assert client.delete(path, headers=admin).status_code == 200
+    assert client.get('/api/v1/materials', headers=admin).json()['items'] == []
+    with connect() as db:
+        assert db.execute("""SELECT count(*) AS n FROM engineering_audit
+                            WHERE action='material.delete' AND target=%s""",
+                          (materials[0]['material_id'],)).fetchone()['n'] == 1

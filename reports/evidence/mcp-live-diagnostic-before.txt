@@ -1,0 +1,61 @@
+F                                                                        [100%]
+=================================== FAILURES ===================================
+______________________________ test_live_readonly ______________________________
+
+booking = (<function booking.<locals>.request at 0x10b464300>, UUID('60b8168f-cd2f-4e19-8c6f-e3830c450602'), UUID('36ac8680-6435-481d-a4e9-10321ae11af9'), UUID('a24e7fc8-531b-4b9e-b07e-2e5d1f122b77'))
+endpoint = ('http://127.0.0.1:64791/mcp', 'Mpox-LGM45fsj7lT8BWUq0WdGLZPkRJfI6ydTQVsrIM')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b3de780>
+
+    def test_live_readonly(booking,endpoint,monkeypatch):
+        load_dotenv('.env',override=False)
+        request,device,_,lab=booking
+        monkeypatch.setenv('LABMATE_MCP_SERVICE_KEY',endpoint[1])
+        s=request('POST','/mcp/servers',who='admin',key=uuid4().hex,payload={'name':'tools','url':endpoint[0]}).json()
+        assert request('POST','/mcp/servers/'+s['id']+'/connect',who='admin').json()['status']=='connected'
+        skill=request('POST','/skills',who='admin',key=uuid4().hex,payload={'source':source(tools='query_devices@tools,query_availability@tools').replace('calibration,就绪','空闲,预约,设备')}).json()
+        agent=request('POST','/agents',who='admin',key=uuid4().hex,payload={'name':'live diagnostic','role_prompt':'先使用工具查询设备，再检查给定时段空闲情况。只查询，不创建预约。','skill_ids':[skill['id']]}).json()
+        c=request('POST','/conversations',key=uuid4().hex,payload={'agent_id':agent['id']}).json()['conversation_id']
+        calls=[]
+        original=qa_provider.stream_chat
+        async def stream(messages,tools):
+            if len(calls)>=3: raise AssertionError('diagnostic provider call budget exceeded')
+            calls.append({'tool_messages':sum(m['role']=='tool' for m in messages),'declared_tools':len(tools)})
+            async for delta in original(messages,tools):yield delta
+        async def embedding(question):return None
+        monkeypatch.setattr(qa_provider,'stream_chat',stream)
+        monkeypatch.setattr(qa_provider,'embedding',embedding)
+        r=request('POST','/conversations/'+c+'/messages',payload={'question':'请先查询并核对当前选择的设备 Fictional scope，再检查北京时间2026年12月15日10:00到11:00是否空闲。只查询，不创建预约。','device_id':str(device)})
+        events=[]
+        for part in r.text.split('\n\n'):
+            if not part.startswith('event:'):continue
+            event,data=part.split('\n',1)
+            data=json.loads(data.removeprefix('data: '))
+            if event in {'event: tool','event: done','event: error'}:events.append({'event':event,'data':data})
+        with connect() as db:
+            audit=db.execute("SELECT usage,result FROM engineering_audit WHERE lab_id=%s AND action='agent.answer' ORDER BY occurred_at DESC LIMIT 1",(lab,)).fetchone()
+            writes=db.execute('SELECT (SELECT count(*) FROM reservations WHERE lab_id=%s)+(SELECT count(*) FROM work_orders WHERE lab_id=%s) AS n',(lab,lab)).fetchone()['n']
+        result={'mode':'real provider; real isolated PostgreSQL/MCP; no knowledge documents; embedding skipped','calls':calls,'events':events,'audit':dict(audit),'business_writes':writes}
+        Path('reports/evidence/mcp-live-diagnostic-before.json').write_text(json.dumps(result,ensure_ascii=False,indent=2)+'\n')
+>       assert audit['result']=='answered',audit['usage']
+E       AssertionError: {'model_calls': 2, 'failure_code': 'invalid_citation', 'total_tokens': 1839, 'failure_stage': 'model_round_2', ...}
+E       assert 'error' == 'answered'
+E         
+E         - answered
+E         + error
+
+/tmp/test_labmate_live_tool_failure.py:43: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  backend.app.managed_answer:managed_answer.py:206 managed_answer_failed request_id=6c3159bf-c5fc-4a48-9f93-5a9afcff31c2 stage=model_round_2 code=invalid_citation
+=============================== warnings summary ===============================
+../../../../../../private/tmp/labmate-review-venv/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /private/tmp/labmate-review-venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+test_labmate_live_tool_failure.py::test_live_readonly
+  /private/tmp/labmate-review-venv/lib/python3.14/site-packages/uvicorn/config.py:459: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    use_asgi_3 = asyncio.iscoroutinefunction(call)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED ../../../../../../tmp/test_labmate_live_tool_failure.py::test_live_readonly
+1 failed, 2 warnings in 10.96s

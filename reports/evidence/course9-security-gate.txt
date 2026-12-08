@@ -1,0 +1,3 @@
+/tmp/labmate-review-venv/bin/python -m scripts.check_security
+BLOCKED: full Git repository/history required; clone the supplied bundle or remote first.
+make: *** [check-security] Error 1

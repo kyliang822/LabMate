@@ -1,6 +1,6 @@
 services:
   postgres:
-    image: postgres:16-alpine
+    image: pgvector/pgvector:pg16
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-labmate}
       POSTGRES_DB: ${POSTGRES_DB:-labmate}
@@ -31,13 +31,40 @@ services:
       postgres: {condition: service_healthy}
   api:
     build: .
-    environment: *backend_env
+    environment:
+      <<: *backend_env
+      MCP_ALLOWED_URLS: ${MCP_ALLOWED_URLS:-http://mcp:8001/mcp}
+      MCP_ALLOWED_HOSTS: ${MCP_ALLOWED_HOSTS:-mcp,localhost,127.0.0.1}
+      AGENT_MAX_ROUNDS: ${AGENT_MAX_ROUNDS:-3}
+      AGENT_MAX_TOOL_CALLS: ${AGENT_MAX_TOOL_CALLS:-8}
+      MCP_BASE_URL: ${MCP_BASE_URL:-}
+      LABMATE_MCP_SERVICE_KEY: ${LABMATE_MCP_SERVICE_KEY:-}
+      QA_MODEL_BASE_URL: ${QA_MODEL_BASE_URL:-}
+      QA_MODEL_MODEL: ${QA_MODEL_MODEL:-}
+      QA_MODEL_API_KEY: ${QA_MODEL_API_KEY:-}
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
     volumes: [uploads:/uploads]
     ports: ['127.0.0.1:8000:8000']
     depends_on:
       migrate: {condition: service_completed_successfully}
     healthcheck:
       test: [CMD, python, -c, 'import urllib.request; urllib.request.urlopen("http://localhost:8000/health/ready")']
+      interval: 10s
+      timeout: 3s
+      retries: 5
+  mcp:
+    build: .
+    environment:
+      <<: *backend_env
+      LABMATE_MCP_SERVICE_KEY: ${LABMATE_MCP_SERVICE_KEY:-}
+    command: [uvicorn, mcp_server.server:app, --host, 0.0.0.0, --port, '8001']
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    healthcheck:
+      test: [CMD, python, -c, 'import urllib.request; urllib.request.urlopen("http://localhost:8001/health")']
       interval: 10s
       timeout: 3s
       retries: 5
@@ -49,6 +76,25 @@ services:
     depends_on:
       migrate: {condition: service_completed_successfully}
       redis: {condition: service_healthy}
+  worker:
+    build: .
+    environment:
+      <<: *backend_env
+      EMBEDDING_BASE_URL: ${EMBEDDING_BASE_URL:-}
+      EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
+      EMBEDDING_DIMENSIONS: ${EMBEDDING_DIMENSIONS:-1536}
+      EMBEDDING_API_KEY: ${EMBEDDING_API_KEY:-}
+    volumes: [uploads:/uploads]
+    command: [celery, -A, worker.tasks:app, worker, -Q, materials, --loglevel=INFO, --concurrency=2]
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+  web:
+    build: ./web
+    ports: ['127.0.0.1:8080:80']
+    depends_on:
+      api: {condition: service_healthy}
   tests:
     profiles: [test]
     build:

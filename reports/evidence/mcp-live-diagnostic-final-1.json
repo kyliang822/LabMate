@@ -1,0 +1,73 @@
+{
+  "mode": "real provider; real isolated PostgreSQL/MCP; no knowledge documents; embedding skipped",
+  "calls": [
+    {
+      "tool_messages": 0,
+      "declared_tools": 2
+    },
+    {
+      "tool_messages": 2,
+      "declared_tools": 2
+    },
+    {
+      "tool_messages": 2,
+      "declared_tools": 0
+    }
+  ],
+  "events": [
+    {
+      "event": "event: tool",
+      "data": {
+        "phase": "start",
+        "name": "query_devices",
+        "round": 1,
+        "call": 1
+      }
+    },
+    {
+      "event": "event: tool",
+      "data": {
+        "phase": "end",
+        "name": "query_devices",
+        "round": 1,
+        "status": "success"
+      }
+    },
+    {
+      "event": "event: tool",
+      "data": {
+        "phase": "start",
+        "name": "query_availability",
+        "round": 1,
+        "call": 2
+      }
+    },
+    {
+      "event": "event: tool",
+      "data": {
+        "phase": "end",
+        "name": "query_availability",
+        "round": 1,
+        "status": "success"
+      }
+    },
+    {
+      "event": "event: done",
+      "data": {
+        "status": "answered"
+      }
+    }
+  ],
+  "audit": {
+    "usage": {
+      "model_calls": 3,
+      "total_tokens": 4865,
+      "prompt_tokens": 3533,
+      "tool_attempts": 2,
+      "completion_tokens": 1332,
+      "provider_usage_reported": true
+    },
+    "result": "answered"
+  },
+  "business_writes": 0
+}

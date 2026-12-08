@@ -1,0 +1,70 @@
+{
+  "source": "纯虚构软件测试样例，不含真实设备或个人信息",
+  "devices": [
+    {
+      "lab": "A",
+      "login": "adminA",
+      "name": "演示投影仪 A01",
+      "model": "LM-PJ-A01",
+      "location": "虚构实验楼 A-101",
+      "state": "available",
+      "materials": [
+        "01_A_投影仪_使用指导.txt",
+        "02_A_投影仪_无画面排查.txt"
+      ]
+    },
+    {
+      "lab": "A",
+      "login": "adminA",
+      "name": "演示打印机 A01",
+      "model": "LM-PR-A01",
+      "location": "虚构实验楼 A-102",
+      "state": "available",
+      "materials": [
+        "03_A_打印机_使用指导.txt",
+        "04_A_打印机_队列排查.txt"
+      ]
+    },
+    {
+      "lab": "A",
+      "login": "adminA",
+      "name": "演示开发板 A01",
+      "model": "LM-BOARD-A01",
+      "location": "虚构实验楼 A-103",
+      "state": "available",
+      "materials": [
+        "05_A_开发板_使用指导.txt",
+        "06_A_开发板_计数排查.txt"
+      ]
+    },
+    {
+      "lab": "A",
+      "login": "adminA",
+      "name": "演示显微镜 A02",
+      "model": "LM-MIC-A02",
+      "location": "虚构实验楼 A-104",
+      "state": "maintenance",
+      "materials": []
+    },
+    {
+      "lab": "A",
+      "login": "adminA",
+      "name": "演示扫描仪 A03",
+      "model": "LM-SCAN-A03",
+      "location": "虚构实验楼 A-105",
+      "state": "disabled",
+      "materials": []
+    },
+    {
+      "lab": "B",
+      "login": "adminB",
+      "name": "演示投影仪 B01",
+      "model": "LM-PJ-B01",
+      "location": "虚构实验楼 B-201",
+      "state": "available",
+      "materials": [
+        "08_B_投影仪_隔离测试.txt"
+      ]
+    }
+  ]
+}

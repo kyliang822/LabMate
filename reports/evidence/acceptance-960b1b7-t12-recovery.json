@@ -1,0 +1,53 @@
+{
+  "restore_seconds": 6.4744473,
+  "utc": "2026-12-07T03:19:26.8255336Z",
+  "sha": "960b1b75d31c61276c0ffe0410789264ab8e4d75",
+  "fresh_uploads": true,
+  "config_refs": [
+    "DATABASE_URL",
+    "CELERY_BROKER_URL",
+    "UPLOAD_DIR",
+    "LABMATE_MCP_SERVICE_KEY",
+    "QA_MODEL_*",
+    "EMBEDDING_*"
+  ],
+  "destination": "labmate-t12-dst",
+  "redis": "fresh, outbox recovery",
+  "fresh_db": true,
+  "manifest": [
+    {
+      "bytes": 65456,
+      "sha256": "f9bcecc64d837b054b15c5befb557c5259e5a7eed8a27cbc34219d5522ac0c05",
+      "artifact": "database.dump"
+    },
+    {
+      "bytes": 291,
+      "sha256": "966b6778b715cfb72721daf3d9754868e9aefb924f969b1019cb6d402c69f132",
+      "artifact": "uploads.tar.gz"
+    }
+  ],
+  "verification": {
+    "checks": {
+      "login_both_labs": true,
+      "original_byte_match": true,
+      "original_same_path_cross_lab_404": true,
+      "ready_version_search": true,
+      "cross_lab_search_empty": true,
+      "active_reservation": true,
+      "reservation_cross_lab_empty": true,
+      "work_order_and_history": true,
+      "work_order_cross_lab_404": true,
+      "task_cross_lab_404": true,
+      "vector_restored": true,
+      "reservation_and_repair_audit_link": true,
+      "restored_pending_task": true,
+      "recovered_outbox": true,
+      "published_to_fresh_redis": true,
+      "worker_processed_restored_job": true,
+      "single_ready_audit": true
+    },
+    "original_sha256": "b785d8f95b6cdf98c336dfc1f3b250c54db6e24c8c9e1e239e931797dd929895",
+    "embedding": "deterministic substituted provider; actual pgvector/Redis/Celery"
+  },
+  "source": "labmate-t12-src"
+}

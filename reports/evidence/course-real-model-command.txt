@@ -1,0 +1,3 @@
+/tmp/labmate-review-venv/bin/python -m scripts.eval_live --output reports/evidence/course-real-model-evaluation.json
+Mode live_provider_plus_isolated_contracts. Automated pass: False. Human review is separate.
+make: *** [eval-live] Error 1
