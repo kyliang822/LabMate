@@ -10,3 +10,8 @@
 ## 2026-12-08同一反例先红后绿
 
 `test_unapproved_loopback_endpoint_rejected`在只有主机白名单时登记未批准本地端口返回201，反例失败；加入完整URL白名单后同一反例返回422，且清单无该登记。原始[红](evidence/course9-endpoint-red.txt)、[绿](evidence/course9-endpoint-green.txt)。这是本地同用例证据，没有提交号，不是GitHub Actions同提交证明。完整`make check-security`仍[阻塞](evidence/course9-security-gate.txt)。
+
+
+## 问答初始化竞争：真实远端红项与本地修正
+
+GitHub提交69cec2939584b72f4e7e527550db67e9b67ff9c9的[postgres任务](https://github.com/kyliang822/LabMate/actions/runs/48135113954/job/147721392694)中make check通过，make test-browser首次问答片段不可见。原组件存在初始化读取新会话状态并恢复清空的竞争。新增受控延迟请求用例，原代码下[反例红](evidence/qa-initialization-red.txt)，修正初始化锁和恢复快照后[同例及浏览器流程绿](evidence/qa-initialization-green.txt)。[自审](review-05.md)列出判据。本地绿不代表远端已绿；需将修正推送同一分支，再核对新提交的Actions。

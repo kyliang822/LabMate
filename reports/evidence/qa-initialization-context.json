@@ -1,0 +1,18 @@
+{
+  "remote_failed_commit": "69cec2939584b72f4e7e527550db67e9b67ff9c9",
+  "remote_failed_run": 48135113954,
+  "remote_repaired_result": "requires new push and CI run",
+  "checks": {
+    "python": 133,
+    "delayed_browser_regression": "passed",
+    "before_fix_regression": "failed as expected"
+  },
+  "sha256": {
+    "web/src/QuestionAnswer.vue": "b43e77ec0a08946e9303d660bd5b9087e2c4dfeea474fac314eebada5de37efa",
+    "tests/e2e/business.mjs": "61bfb241d00dd311fac05438a7461028fde4879ebc758f93be48e8a0646ec08d",
+    "openspec/changes/qa-initialization-race/spec.md": "06e8b36360eb0944fffc3e6b75c435acead440e8af8e54e7caaea68e4bdbb66c",
+    "reports/review-05.md": "dac0d469cf36c8949cb7ebb1d97de7e6903d7ea2c245d28c88afe74545cb1136",
+    "reports/README.md": "7d332d97d4c17e5180ef2df083d001c8f392ba9f55451b81c3f51134adfb3960",
+    "reports/gate-red-green.md": "2e93eec711cc0299590b0affeb4a27b2a41ed667d9c78f5f0ad8a6fcf51c489a"
+  }
+}

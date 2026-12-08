@@ -118,8 +118,30 @@ try {
   await expect(orders.getByRole('heading',{name:'Fictional scope · 已关闭'})).toBeVisible()
   assert.equal((await api('/work-orders')).items[0].status,'closed')
   await orders.getByLabel('关闭窗口').click()
+  // Hold initial conversation loading to exercise slow CI network scheduling.
+  let releaseInitialConversations,initialConversationsSeen
+  const initialConversationsGate=new Promise(resolve=>{releaseInitialConversations=resolve})
+  const initialConversationsRequest=new Promise(resolve=>{initialConversationsSeen=resolve})
+  let heldInitialConversations=false
+  const holdInitialConversations=async route=>{
+    if(route.request().method()==='GET'&&!heldInitialConversations){
+      heldInitialConversations=true
+      initialConversationsSeen()
+      await initialConversationsGate
+    }
+    await route.continue()
+  }
+  await page.route('**/api/v1/conversations',holdInitialConversations)
   await navigate('资料问答')
   const qa = section('资料问答')
+  await initialConversationsRequest
+  try{
+    await expect(qa.getByLabel('设备使用问题')).toBeDisabled()
+    await expect(qa.getByRole('button',{name:'新建会话',exact:true})).toBeDisabled()
+    await expect(qa.getByLabel('当前助手',{exact:true})).toBeDisabled()
+  }finally{releaseInitialConversations()}
+  await expect(qa.getByLabel('设备使用问题')).toBeEnabled()
+  await page.unroute('**/api/v1/conversations',holdInitialConversations)
   await qa.getByLabel('设备使用问题').fill('Fictional scope calibration')
   await qa.getByRole('button',{name:'发送',exact:true}).click()
   const passage = qa.getByText('calibration: verify the blue demo indicator.',{exact:true})

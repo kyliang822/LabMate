@@ -1,0 +1,187 @@
+npm --prefix web run build
+npm notice run labmate-task-console@0.1.0 build
+npm notice run vue-tsc --noEmit && vite build
+vite v6.4.5 building for production...
+transforming...
+✓ 33 modules transformed.
+rendering chunks...
+computing gzip size...
+dist/index.html                   0.37 kB │ gzip:  0.30 kB
+dist/assets/index-CzvDKLbf.css    8.25 kB │ gzip:  2.80 kB
+dist/assets/index-DEnKwR9w.js   132.45 kB │ gzip: 47.16 kB
+✓ built in 365ms
+/tmp/labmate-review-venv/bin/python -m pytest -q tests/browser
+F                                                                        [100%]
+=================================== FAILURES ===================================
+________________________ test_mobile_business_roundtrip ________________________
+
+repair = (<function booking.<locals>.request at 0x10b81dfe0>, UUID('492c64f2-be27-4322-86ec-7927436c3af0'), UUID('653191d7-e684-423f-85e9-f635f56ed7b1'), UUID('3b7daea7-0f71-4599-bb27-e4b99a73b26b'))
+endpoint = ('http://127.0.0.1:64316/mcp', 'ytp5GSkrtuaXHhJRaH4XiLwiTCbWUYvLsMRwVSEpUho')
+monkeypatch = <_pytest.monkeypatch.MonkeyPatch object at 0x10b7ae780>
+
+    def test_mobile_business_roundtrip(repair, endpoint, monkeypatch):  # noqa: F811
+        _, device, _, lab = repair
+        if not Path('web/dist/index.html').exists():
+            pytest.fail('Build web first; a placeholder page is not a browser test')
+        node = os.environ.get('NODE_EXECUTABLE') or shutil.which('node')
+        if not node:
+            pytest.fail('Node.js is required for real browser acceptance')
+        username, password = 'browser_' + uuid4().hex, uuid4().hex
+        with connect() as db:
+            db.execute('INSERT INTO auth_signing_keys VALUES (1,%s) ON CONFLICT DO NOTHING',(secrets.token_bytes(32),))
+            db.execute("UPDATE devices SET name='Fictional scope' WHERE id=%s", (device,))
+            db.execute("UPDATE app_users SET login_name=%s,password_hash=%s WHERE lab_id=%s AND role='admin'",
+                       (username,password_hash(password),lab))
+        with connect() as db:
+            actor=db.execute("SELECT * FROM app_users WHERE lab_id=%s AND role='admin'",(lab,)).fetchone()
+        monkeypatch.setattr(tasks,'embed_chunks',lambda chunks: ('fixture',2,[[1.,0.] for _ in chunks]))
+        task=submit(actor,device,uuid4().hex,b'calibration: verify the blue demo indicator.', '.txt',uuid4(),filename='浏览器演示指导.txt')
+        assert tasks.process_material(task)=='ready'
+        with connect() as db:
+            material=db.execute('SELECT material_id FROM searchable_chunks WHERE lab_id=%s',(lab,)).fetchone()['material_id']
+    
+        async def vector(question):
+            return None
+    
+        async def select(question, passages):
+            return [0]
+    
+        async def managed_stream(messages,tools):
+            results=[m for m in messages if m['role']=='tool']
+            if tools or results:
+                if not results:
+                    yield {'tool_calls':[{'index':0,'function':{'name':'t0','arguments':'{}'}}]}
+                elif len(results)==1:
+                    yield {'tool_calls':[{'index':0,'function':{'name':'t1','arguments':json.dumps({'device_id':str(device),'start_at':start.isoformat(),'end_at':(start+timedelta(hours=1)).isoformat()})}}]}
+                else:
+                    yield {'content':'设备已核对[1]，该时段可用[2]。本次只查询。'}
+                return
+            yield {'content':'已查到校验资料[1]。'}
+            await asyncio.sleep(.15)
+            yield {'content':'请核对演示设备。'}
+    
+        monkeypatch.setattr(qa_provider,'stream_chat',managed_stream)
+        monkeypatch.setattr(qa_provider,'embedding',vector)
+        monkeypatch.setattr(qa_provider,'select',select)
+        original_answer=qa_api.answer
+    
+        async def controlled_answer(*args, **kwargs):
+            async with aclosing(original_answer(*args,**kwargs)) as stream:
+                async for event in stream:
+                    yield event
+                    if event.startswith('event: delta'):
+                        # Delay inside the iterator, so the real DisconnectStream
+                        # listener must cancel and close it on browser abort.
+                        await asyncio.Future()
+    
+        monkeypatch.setattr(qa_api,'answer',controlled_answer)
+        static = Starlette(routes=[Mount('/', StaticFiles(directory='web/dist',html=True))])
+    
+        async def application(scope, receive, send):
+            if scope.get('path') == '/__test__/expire-session':
+                headers = dict(scope.get('headers', []))
+                supplied = headers.get(b'authorization', b'').decode().removeprefix('Bearer ')
+                with connect() as db:
+                    db.execute('''UPDATE access_tokens SET expires_at=now()-interval '1 second'
+                        WHERE digest=%s AND user_id IN (SELECT id FROM app_users WHERE login_name=%s AND lab_id=%s)''',
+                        (hashlib.sha256(supplied.encode()).hexdigest(),username,lab))
+                await JSONResponse({'status':'expired'})(scope,receive,send)
+                return
+            if scope['type'] == 'lifespan' or scope.get('path','').startswith('/api/'):
+                await app(scope,receive,send)
+            else:
+                await static(scope,receive,send)
+    
+        with socket.socket() as listener:
+            listener.bind(('127.0.0.1',0))
+            port = listener.getsockname()[1]
+            server = uvicorn.Server(uvicorn.Config(application,log_level='warning',timeout_graceful_shutdown=3))
+            thread = threading.Thread(target=server.run,kwargs={'sockets':[listener]},daemon=True)
+            thread.start()
+            try:
+                until=time.monotonic()+8
+                while not server.started and thread.is_alive() and time.monotonic()<until:
+                    time.sleep(.02)
+                assert server.started
+                start=(datetime.now(ZoneInfo('Asia/Shanghai'))+timedelta(days=2)).replace(hour=10,minute=0,second=0,microsecond=0)
+                fixture={'url':f'http://127.0.0.1:{port}','device':str(device),'material':str(material),'username':username,'password':password,
+                         'mcp_url':endpoint[0],'start':start.strftime('%Y-%m-%dT%H:%M'),'end':(start+timedelta(hours=1)).strftime('%Y-%m-%dT%H:%M')}
+                result=subprocess.run([node,'tests/e2e/business.mjs'],input=json.dumps(fixture),
+                                      text=True,capture_output=True,timeout=100)
+                safe_stderr=re.sub(r'v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+','[REDACTED]',result.stderr).replace(password,'[REDACTED]')
+>               assert result.returncode==0,safe_stderr
+E               AssertionError: node:internal/modules/run_main:107
+E                     triggerUncaughtException(
+E                     ^
+E                 
+E                 ExpectError: expect(locator).toBeDisabled() failed
+E                 
+E                 Locator:  locator('section').filter({ has: getByRole('heading', { name: '资料问答', exact: true }) }).getByLabel('设备使用问题')
+E                 Expected: disabled
+E                 Received: enabled
+E                 Timeout:  5000ms
+E                 
+E                 Call log:
+E                   - Expect "to.be.disabled" with timeout 5000ms
+E                   - waiting for locator('section').filter({ has: getByRole('heading', { name: '资料问答', exact: true }) }).getByLabel('设备使用问题')
+E                     14 × locator resolved to <textarea required="" maxlength="500" aria-label="设备使用问题" placeholder="描述设备和你想了解的问题…"></textarea>
+E                        - unexpected value "enabled"
+E                 
+E                     at captureRawStack (/Users/mac/Documents/PKU-rw-1/互联网软件开发/LabMate-v2/web/node_modules/playwright-core/lib/coreBundle.js:9681:17)
+E                     at callMatcherAsStep (/Users/mac/Documents/PKU-rw-1/互联网软件开发/LabMate-v2/web/node_modules/playwright/lib/matchers/expect.js:13310:57)
+E                     at Object.toBeDisabled (/Users/mac/Documents/PKU-rw-1/互联网软件开发/LabMate-v2/web/node_modules/playwright/lib/matchers/expect.js:13300:23)
+E                     at /Users/mac/Documents/PKU-rw-1/互联网软件开发/LabMate-v2/tests/e2e/business.mjs:139:43 {
+E                   matcherResult: {
+E                     message: 'expect(locator).toBeDisabled() failed\n' +
+E                       '\n' +
+E                       "Locator:  locator('section').filter({ has: getByRole('heading', { name: '资料问答', exact: true }) }).getByLabel('设备使用问题')\n" +
+E                       'Expected: disabled\n' +
+E                       'Received: enabled\n' +
+E                       'Timeout:  5000ms\n' +
+E                       '\n' +
+E                       'Call log:\n' +
+E                       '  - Expect "to.be.disabled" with timeout 5000ms\n' +
+E                       "  - waiting for locator('section').filter({ has: getByRole('heading', { name: '资料问答', exact: true }) }).getByLabel('设备使用问题')\n" +
+E                       '    14 × locator resolved to <textarea required="" maxlength="500" aria-label="设备使用问题" placeholder="描述设备和你想了解的问题…"></textarea>\n' +
+E                       '       - unexpected value "enabled"\n',
+E                     pass: false,
+E                     actual: 'enabled',
+E                     name: 'toBeDisabled',
+E                     expected: 'disabled',
+E                     log: [
+E                       '  - Expect "to.be.disabled" with timeout 5000ms',
+E                       "  - waiting for locator('section').filter({ has: getByRole('heading', { name: '资料问答', exact: true }) }).getByLabel('设备使用问题')",
+E                       '    14 × locator resolved to <textarea required="" maxlength="500" aria-label="设备使用问题" placeholder="描述设备和你想了解的问题…"></textarea>',
+E                       '       - unexpected value "enabled"'
+E                     ],
+E                     timeout: 5000,
+E                     ariaSnapshot: '- textbox "设备使用问题":\n  - /placeholder: 描述设备和你想了解的问题…'
+E                   }
+E                 }
+E                 
+E                 Node.js v24.22.3
+E                 
+E               assert 1 == 0
+E                +  where 1 = CompletedProcess(args=['/Users/mac/.cache/codex-runtimes/codex-primary-runtime/dependencies/node/bin/node', 'tests/e2e...out: 5000,\n    ariaSnapshot: \'- textbox "设备使用问题":\\n  - /placeholder: 描述设备和你想了解的问题…\'\n  }\n}\n\nNode.js v24.22.3\n').returncode
+
+tests/browser/test_business.py:127: AssertionError
+------------------------------ Captured log call -------------------------------
+WARNING  backend.app.services.reservation_service:reservations.py:22 action_write_failed request_id=7f7afe6b-3f36-4720-b36f-df5a09b55e46 action=confirm code=reservation_overlap
+=============================== warnings summary ===============================
+../../../../../../private/tmp/labmate-review-venv/lib/python3.14/site-packages/fastapi/testclient.py:1
+  /private/tmp/labmate-review-venv/lib/python3.14/site-packages/fastapi/testclient.py:1: StarletteDeprecationWarning: Using `httpx` with `starlette.testclient` is deprecated; install `httpx2` instead.
+    from starlette.testclient import TestClient as TestClient  # noqa
+
+tests/browser/test_business.py::test_mobile_business_roundtrip
+  /private/tmp/labmate-review-venv/lib/python3.14/site-packages/uvicorn/config.py:459: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    use_asgi_3 = asyncio.iscoroutinefunction(call)
+
+tests/browser/test_business.py::test_mobile_business_roundtrip
+  /private/tmp/labmate-review-venv/lib/python3.14/site-packages/uvicorn/config.py:456: DeprecationWarning: 'asyncio.iscoroutinefunction' is deprecated and slated for removal in Python 3.16; use inspect.iscoroutinefunction() instead
+    use_asgi_3 = asyncio.iscoroutinefunction(self.loaded_app)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/browser/test_business.py::test_mobile_business_roundtrip - Asser...
+1 failed, 3 warnings in 10.61s
+make: *** [test-browser] Error 1

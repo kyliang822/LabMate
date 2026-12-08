@@ -8,11 +8,11 @@
 | [review-02.md](review-02.md) | 智能体绑定、只读工具循环和出处校验 |
 | [review-03.md](review-03.md) | 应用输入安全、错误脱敏和资源限制 |
 | [review-04.md](review-04.md) | 实际工作台交互、受限性能实验与七类核查 |
+| [review-05.md](review-05.md) | GitHub浏览器失败定位、问答初始化竞争与延迟回归 |
 | [risk-concurrency.md](risk-concurrency.md) | 五项真实数据库并发专项 |
 | [risk-transaction.md](risk-transaction.md) | 五项真实数据库故障回滚专项 |
 | [risk-authz.md](risk-authz.md) | 五个实际演示账号的52项HTTP/SQL权限检查 |
 | [bench.md](bench.md) | 性能测量、参数、范围及原始样本 |
-| [verification-follow-up.md](verification-follow-up.md) | 需人工信息、GitHub核验及独立AI/恢复验收 |
 
 原始日志和JSON位于reports/evidence/，保留执行环境、源码摘要及失败记录；正式正文不重复堆叠历次记录。部分AI检查使用模型替身，真实模型专项在相应记录中单独标明。时间与版本不改变原始证据的适用范围。
 

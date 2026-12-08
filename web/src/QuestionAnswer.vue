@@ -17,6 +17,7 @@ const currentAgentName=computed(()=>agents.value.find(a=>a.id===(selectedConvers
 const skill = ref('equipment-guide')
 const question = ref(''), sections = ref<string[]>([]), citations = ref<Citation[]>([])
 const state = ref(''), error = ref(''), busy = ref(false)
+const initializing = ref(true)
 let controller: AbortController | undefined
 let conversation: string | undefined
 let conversationKey = crypto.randomUUID()
@@ -75,7 +76,7 @@ function showMeta(value:any){
 
 async function ask() {
   const prompt=question.value.trim()
-  if(!prompt || busy.value)return
+  if(!prompt || busy.value || initializing.value)return
   busy.value=true;error.value=''
   try {
     const result=await props.api('/assistant/resolve-device',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text:prompt,context:context.value})})
@@ -173,28 +174,32 @@ async function download(source: Citation) {
 }
 
 onMounted(async () => {
+  // Capture only the navigation state that existed when this page mounted.
+  // A newly sent question may write a different conversation while awaits run.
+  const saved=window.history.state?.conversation
   try {
     agents.value = (await props.api('/agents')).items
     agent.value=agents.value.find(a=>a.enabled)?.id||''
     devices.value = (await props.api('/devices?limit=100')).items
     conversations.value = (await props.api('/conversations')).items
-    const saved=window.history.state?.conversation
     if(conversations.value.some(c=>c.conversation_id===saved)){
       selectedConversation.value=saved
       await restore()
     }
   }
   catch { error.value = '设备列表暂不可用。' }
+  finally { initializing.value=false }
 })
 onUnmounted(() => controller?.abort())
 </script>
 
 <template>
   <section id="qa" class="chat">
-    <div class="catalog-head"><h2>资料问答</h2><button class="quiet" :disabled="busy" @click="nextAgent=selectedConversation?(conversationAgent||''):agent;choosing=true">新建会话</button></div>
-    <label class="history-picker">当前助手<select aria-label="当前助手" :value="selectedConversation?(conversationAgent||''):agent" :disabled="busy" @change="switchAgent(($event.target as HTMLSelectElement).value)">
+    <div class="catalog-head"><h2>资料问答</h2><button class="quiet" :disabled="busy || initializing" @click="nextAgent=selectedConversation?(conversationAgent||''):agent;choosing=true">新建会话</button></div>
+    <p v-if="initializing" role="status">正在加载助手与会话…</p>
+    <label class="history-picker">当前助手<select aria-label="当前助手" :value="selectedConversation?(conversationAgent||''):agent" :disabled="busy || initializing" @change="switchAgent(($event.target as HTMLSelectElement).value)">
       <option value="">设备助手</option><option v-for="a in agents.filter(a=>a.enabled || a.id===conversationAgent)" :key="a.id" :value="a.id" :disabled="!a.enabled">{{a.name}}</option></select></label>
-    <label class="history-picker">会话<select aria-label="会话" v-model="selectedConversation" :disabled="busy" @change="restore"><option value="">当前新会话</option><option v-for="item in conversations" :key="item.conversation_id" :value="item.conversation_id">{{ new Date(item.created_at).toLocaleString() }}</option></select></label>
+    <label class="history-picker">会话<select aria-label="会话" v-model="selectedConversation" :disabled="busy || initializing" @change="restore"><option value="">当前新会话</option><option v-for="item in conversations" :key="item.conversation_id" :value="item.conversation_id">{{ new Date(item.created_at).toLocaleString() }}</option></select></label>
     <ActionDialog v-if="choosing" title="新建会话" @close="choosing=false">
       <label>问答助手<select aria-label="问答助手" v-model="nextAgent"><option value="">设备使用指导</option><option v-for="a in agents.filter(a=>a.enabled)" :key="a.id" :value="a.id">{{a.name}}</option></select></label>
       <button @click="agent=nextAgent;newConversation()">开始对话</button>
@@ -229,9 +234,9 @@ onUnmounted(() => controller?.abort())
     </div>
     <form class="composer" @submit.prevent="ask">
       <p v-if="error" role="alert">{{error}}</p>
-      <textarea aria-label="设备使用问题" v-model="question" placeholder="描述设备和你想了解的问题…" maxlength="500" required :disabled="busy" @keydown.enter.exact="!$event.isComposing && ($event.preventDefault(),ask())"/>
-      <div><select v-if="!managed" v-model="skill" aria-label="技能" :disabled="busy"><option value="equipment-guide">使用指导</option><option value="troubleshooting">故障排查</option></select>
-      <button v-if="busy && currentQuestion && controller" type="button" @click="controller?.abort()">停止回答</button><button v-else :disabled="busy || !question.trim()">发送</button></div>
+      <textarea aria-label="设备使用问题" v-model="question" placeholder="描述设备和你想了解的问题…" maxlength="500" required :disabled="busy || initializing" @keydown.enter.exact="!$event.isComposing && ($event.preventDefault(),ask())"/>
+      <div><select v-if="!managed" v-model="skill" aria-label="技能" :disabled="busy || initializing"><option value="equipment-guide">使用指导</option><option value="troubleshooting">故障排查</option></select>
+      <button v-if="busy && currentQuestion && controller" type="button" @click="controller?.abort()">停止回答</button><button v-else :disabled="busy || initializing || !question.trim()">发送</button></div>
     </form>
   </section>
 </template>
