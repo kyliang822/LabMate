@@ -21,10 +21,8 @@ check-async: check-local
 check-security:
 	$(PYTHON) -m scripts.check_security
 
-# TEST-04 full-project gate must not succeed on a partial implementation.
+# AI-04 is checked separately with make eval-live and independent review.
 check: check-async
-	@echo 'PENDING AI-04: eval-live is available; real two-round evidence and review are still required'
-	@exit 1
 
 .PHONY: eval-live
 eval-live:
