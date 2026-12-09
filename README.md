@@ -1,66 +1,125 @@
 # LabMate
 
-管理交互修正（0015）：新增已上传资料目录、设备逻辑删除确认、复选框绑定、独立智能体编辑及问答诊断，见[说明与验证](docs/reviews/management-usability.md)。需前后端一并重建并执行迁移；不重置账号或现有绑定。
+LabMate是接入智能体的实验室设备服务系统，面向实验室使用者与管理员，解决设备资料分散、使用与故障咨询缺少指导、预约冲突及报修信息不完整的问题。使用者查询资料、获取指导、核对空闲时段并确认预约或报修；管理员维护本实验室的设备、资料、助手配置和工单。系统按角色、实验室及记录所有者校验权限。
 
-基于知识库与 MCP 工具的实验室设备预约和故障报修助手。选题中的完整智能体尚未验收，以下按实际代码描述状态。
+## 功能与使用流程
 
-## 使用工作台
+| 模块 | 功能 |
+| --- | --- |
+| 登录与权限 | 账号密码登录，服务端校验访问Token；通过HttpOnly会话Cookie在原有效期内恢复登录。不同实验室隔离，普通使用者只能访问自己的预约、工单、会话和任务，管理员按授权管理本实验室业务。 |
+| 设备管理 | 查看设备名称、型号、位置及可用/停用/维修中状态；管理员新增、编辑和逻辑删除，存在有效预约或未关闭工单时阻止删除，保留历史关联。 |
+| 资料库 | 上传UTF-8 TXT、Markdown及可提取文本PDF，支持关联设备或作为实验室通用资料；后台解析、切片、嵌入及发布，列表显示状态，失败任务可重试，就绪资料可下载并绑定助手。 |
+| 设备预约 | 查询时段空闲及按天占用；预约和取消先展示草稿，确认后提交；支持冲突拒绝、幂等和审计。到期显示已结束，设备异常时显示预约受影响。 |
+| 报修与工单 | 核对故障现象、已做排查后确认提交；管理员按待处理→处理中→已解决→已关闭顺序处理，保留版本及历史。已解决、已关闭显示绿色。 |
+| 故障联动 | 正式报修使原可用设备转维修中，全部未解决工单解决后自动恢复；管理员手工停用/维修不被自动覆盖。预约本人收到设备异常弹窗，已有预约不自动取消。 |
+| 资料问答 | 从当前授权、已就绪资料检索依据，生成带出处的流式回答；支持会话历史、停止生成、设备指导与逐轮故障排查，无依据时提示不足，危险操作引导联系管理员。 |
+| 智能体与技能 | 管理员配置多个智能体，分别绑定技能和资料，支持取消绑定；技能可从文件导入或手动填写。会话固定智能体，切换助手开启新会话。 |
+| 工具与草稿助手 | 登记、发现及断开MCP工具，执行有轮次与次数上限的只读查询；自然语言整理预约或报修参数，真实用户核对确认后才通过业务入口写入。 |
+| 审计与恢复 | 业务成功审计与业务变更同事务；私有调用记录展示结果和用量，异步任务支持失败重试、重复投递去重与恢复。 |
 
-使用实验室账号登录后，首页显示设备目录。刷新浏览器可在原有效期内恢复登录和当前功能。新增、编辑在弹窗中完成；资料上传受理后显示处理进度，管理员可在资料列表确认删除。管理员可先登记设备，再到资料库上传对应手册。资料就绪后，在“助手与工具”中配置所需工具、保存技能，并将技能与资料绑定到助手。日常使用时，从导航进入设备预约、资料问答或报修与工单；需要从一段描述整理预约或报修时，在草稿助手中直接描述需求，模型识别预约或报修后再核对确认。问答页顶部可切换当前助手，切换时开启新会话，原会话保留在会话列表中。
+管理员先登记设备、上传资料，待资料就绪后在“助手与工具”中保存技能并配置智能体绑定。使用者登录后进入设备预约、资料问答、草稿助手或报修与工单。资料仅向当前实验室授权用户共享，任务与会话等个人记录另按所有者限制；前端入口隐藏不能代替服务端授权。
 
-## 已有代码
+报修草稿不改变设备，确认提交才触发联动。预约异常提醒登录时检查、在线每30秒更新，离线用户下次登录可见；“我已知晓”仅关闭当前提醒，不代表取消预约或故障解决。工单恢复规则及接口详见[接口说明](docs/assistant-api.md)。
 
-- Vue 3 / TypeScript 页面：登录、资料上传与任务跟踪、预约草稿确认/取消、工单状态处理、问答出处下载。
-- 设备管理：管理员维护名称、型号、位置及可用/停用/维修中状态，版本冲突检测、幂等与事务审计；停用时提示尚存预约，不自动取消。按天查看占用时段，不暴露他人身份。资料上传可关联设备。
-- FastAPI / PostgreSQL：服务端实验室及所有者隔离、预约排斥约束、草稿确认、事务幂等及业务审计。
-- Redis / Celery：资料解析、切分、嵌入、版本原子发布、失败重试和恢复。
-- 问答：关键词与向量混合检索、受限选证模型、SSE、危险请求转管理员。问答和草稿助手从描述识别设备；设备不明确时提示补充信息，通用问题仅检索实验室通用资料。会话与消息持久化，有界历史按实验室及所有者授权；最近同设备问题作为不可信上下文，旧回答不能充当新证据。
-- 自然语言预约/报修信息整理：一次模型提取参数，严格校验后生成草稿；用户核对并确认后才执行。报修摘要可编辑，修改后须更新草稿。
-- 独立 MCP Streamable HTTP 服务：六项工具、服务凭据与用户身份分离、受信任批准及共享业务服务。
+## 技术组成与目录
 
-运行时技能契约位于 `ai_service/agent/assistant.py`。指导/排查依赖当前授权资料摘录；故障排查每轮展示一个新的证据切片并等待反馈，可将描述带入报修整理。启用 MCP 配置时，自然语言预约先查询空闲，用户确认后由可信宿主通过独立 MCP 写工具提交并核对事务结果。工具链固定且有界，不执行任意自主循环。词面候选已加入双字索引并验证结果等价；向量规模优化、AI-04 两轮真实评测、真实依赖恢复和真人交叉复核仍待完成。前端源码位于 `web/src/`，使用 Vue 3 / TypeScript；构建与部署配置位于 `web/`。
+前端使用Vue 3与TypeScript，后端使用FastAPI，PostgreSQL/pgvector保存业务及检索数据，Redis/Celery处理资料任务。独立MCP服务与HTTP入口复用业务服务；模型及嵌入服务由后端配置，不向浏览器暴露密钥。
 
-## 启动与迁移
+| 路径 | 内容 |
+| --- | --- |
+| `web/` | 前端源码、类型配置、生产构建和Nginx部署。 |
+| `backend/app/` | 认证、接口、业务服务、授权检索、会话与审计。 |
+| `ai_service/` | 提示词、技能契约、模型与MCP宿主调用逻辑。 |
+| `mcp_server/` | MCP服务、工具定义及用户身份传播。 |
+| `worker/` | 资料解析、嵌入和版本发布的消费者。 |
+| `migrations/` | 顺序执行的数据库结构与数据迁移，不可随意删除旧文件。 |
+| `scripts/`、`tests/` | 初始化、迁移、评测、扫描、恢复脚本及各层测试。 |
+| `fixtures/` | 虚构设备、资料、技能和安全反例，供演示与测试。 |
+| `openspec/`、`docs/` | 需求场景、开发规范、接口和运行手册。 |
+| `report.md`、`reports/` | 项目报告、评审、三查、性能实验及原始证据。 |
+| `compose.yaml`、`Makefile`、`.github/workflows/` | 容器编排、本地检查入口和CI配置。 |
 
-需 Python 3.12、Node.js 22、Docker Compose，以及真实模型/嵌入配置。复制 `.env.example` 为本机 `.env`，填入自己的秘密；不要提交 `.env`。
+## 启动与配置
+
+容器运行需要Docker及Compose v2；本机开发与测试需要Python 3.12、Node.js 22/npm及独立PostgreSQL/pgvector测试库。模型问答需要兼容的聊天服务，资料向量化需要嵌入服务。扫描PDF的OCR暂不支持，上传单文件上限20 MiB。
+
+首次配置：
 
 ```sh
-docker compose up -d --build
+cp .env.example .env
 ```
 
-Web 入口为 http://localhost:8080 。账号初始化、演示数据、备份与恢复见 [部署手册](docs/runbooks/deployment.md) 和 [复跑指南](docs/runbooks/final-verification.md)。启动前备份数据库与上传卷；迁移由 migrate 服务显式执行。本轮新增 `0009_device_management.sql`、`0010_turn_skill.sql`、`0011_lexical_candidates.sql`（包含 `0008` 消息历史后的增量），不要修改或删除旧迁移。消息历史保存在数据库，不写入运行日志；原文下载始终重新授权。
+已有`.env`时直接编辑，不再覆盖。主要配置如下：
 
-## 检查
+| 配置 | 用途 |
+| --- | --- |
+| `POSTGRES_USER`、`POSTGRES_DB`、`POSTGRES_PASSWORD` | Compose内数据库身份与库名；密码使用URL安全字符，保留既有数据库的原凭据。 |
+| `DATABASE_URL` | 本机运行后端/脚本时的数据库连接；Compose服务使用内部postgres主机连接。 |
+| `QA_MODEL_BASE_URL`、`QA_MODEL_MODEL`、`QA_MODEL_API_KEY` | 聊天模型根地址、模型名和密钥，通常配置兼容服务的`/v1`根路径。 |
+| `EMBEDDING_BASE_URL`、`EMBEDDING_MODEL`、`EMBEDDING_API_KEY`、`EMBEDDING_DIMENSIONS` | 嵌入服务及向量维度；维度应与数据库设置一致。 |
+| `LABMATE_MCP_SERVICE_KEY` | 独立随机生成、至少32字符的内部服务密钥，API与MCP保持一致。 |
+| `MCP_BASE_URL` | 启用可信MCP写操作宿主时使用内部地址`http://mcp:8001/mcp`。 |
+| `MCP_ALLOWED_HOSTS`、`MCP_ALLOWED_URLS` | 工具服务主机与完整地址白名单；默认内部地址见模板。 |
+
+`.env`、密码、Token和私密账号JSON不能提交Git或展示在录屏中。MCP登记窗口填写密钥环境变量名称，不填写密钥值。
+
+固定Compose项目名后启动：
+
+```sh
+docker compose -p labmate-v2 up -d --build
+docker compose -p labmate-v2 ps -a
+```
+
+已有环境须沿用原项目名和`.env`。例如从LabMate-v2换到LabMate-git运行代码时，仍用`-p labmate-v2`，避免另建空数据卷并争用端口。Web为 http://localhost:8080 ，API为 http://localhost:8000 ，接口文档为 http://localhost:8000/docs 。migrate完成后退出0是正常状态，其余常驻服务应正常运行。
+
+首次建立独立演示环境时初始化账号：
+
+```sh
+docker compose -p labmate-v2 exec -T api python -m scripts.bootstrap_lesson08 --output /tmp/labmate-demo-accounts.json
+```
+
+凭据保存在API容器的指定文件中，请私下读取并妥善保存。初始化会重设演示账号密码、撤销旧令牌，已有环境升级不应重复执行。演示账号包括A实验室管理员adminA、成员userA1/userA2及B实验室管理员adminB、成员userB1。
+
+使用资料与技能可参考 [测试数据说明](fixtures/full-test-kit/01_功能与逐步测试.txt)和[配置操作手册](docs/runbooks/course-engineering.md)。演示内容均为虚构，不能据此操作真实设备。
+
+## 升级、数据与排障
+
+升级前备份数据库和上传文件；迁移由Compose的migrate服务执行，前端、API和MCP须使用配套代码。不要删除旧迁移、重新初始化账号或使用`down -v`清除数据卷。升级命令仍为上面的完整构建启动命令。
+
+```sh
+docker compose -p labmate-v2 logs --tail=80 migrate api worker
+```
+
+端口冲突时先检查 `docker compose ls` 和 `docker ps`，确认是否启动了另一套项目。资料处理失败在对应条目查看状态并重试；问答无依据时核对资料是否就绪、是否绑定到当前助手、是否匹配设备；工具失败核对连接、工具发现及白名单。
+
+详细备份恢复见[恢复手册](docs/runbooks/t12-recovery.md)，其他运行说明见[部署手册](docs/runbooks/deployment.md)。旧手册中的项目名与账号初始化示例应按当前环境调整，不在日常环境重复初始化。
+
+## 开发与验证
+
+先安装依赖；若未创建独立测试库，运行`createdb labmate_test`。下面URL使用本机默认数据库身份，需要时改为自己的测试连接，不能指向日常业务库。
 
 ```sh
 python -m pip install -r requirements-dev.txt
 npm ci --prefix web
+node web/node_modules/playwright/cli.js install chromium
 make check-local
-DATABASE_URL=postgresql://.../labmate_test make check
+DATABASE_URL=postgresql:///labmate_test make check
+DATABASE_URL=postgresql:///labmate_test make test-browser
+make check-security
 ```
 
-- `make check-local`：Ruff、单元测试、Vue 类型检查及生产构建。
-- `make check`：上述检查加真实 PostgreSQL/pgvector 集成测试。没有独立测试库会失败，不跳过数据库，也不再在通过后固定报错。
-- `make test-browser`：真实浏览器连接实际 API/独立数据库验证移动端业务与 SSE 中断；先运行 `node web/node_modules/playwright/cli.js install chromium`，本机已有 Chrome 可设置 `BROWSER_CHANNEL=chrome`。
-- `make check-security`：Git 历史、构建产物和运行日志秘密扫描及依赖审计；缺证据保留阻塞。
-- `make eval-live EVAL_ARGS="--output reports/evidence/unused-live.json"`：真实模型两轮评测，需要隔离评测库与模型配置。现有评测仍有未覆盖项，不能以替身或局部通过代替 AI-04 验收。
-- `make release-check EVAL_ARGS="--output reports/evidence/unused-live.json"`：代码、浏览器、安全与真实评测检查；另一成员复核仍是发布必要条件，自动检查通过不等于整个选题完成。
+- `make check-local`：Ruff、单元测试、Vue类型/生产构建、会话策略断言。
+- `make check`：上述检查及真实PostgreSQL/pgvector集成测试，缺库或失败会非零退出。
+- `make test-browser`：真实浏览器连接API和独立数据库，使用受控模型验证交互与副作用；本机Chrome可设置`BROWSER_CHANNEL=chrome`。
+- `make check-security`：依赖审计及Git历史、工作目录、前端构建、运行日志秘密扫描，需要完整Git克隆、构建产物、真实运行日志和网络。准备步骤见[验证指南](reports/report-submission.md)。
+- `make eval-live EVAL_ARGS="--output reports/evidence/unused-live.json"`：隔离数据库下两轮真实模型评测，需配置`AI04_DATABASE_URL`及模型服务，输出使用未占用路径。
+- `make release-check EVAL_ARGS="--output reports/evidence/unused-live.json"`：汇总代码、浏览器、安全和真实模型评测；真人交叉复核不能由脚本代替。
 
-历史报告保留其原提交与环境边界，不作为当前工作目录的通过证据。本轮记录见 [审查修正自审](docs/reviews/review-fixes.md)。当前副本没有 `.git` 元数据，不能核实远端状态或执行推送。
+测试证据以对应提交、环境和运行范围为准。局部或替身测试不能证明全部真实模型场景通过；覆盖率百分比、性能阈值门禁及完整发布验收不能仅据页面可见或单次成功宣称完成。详细结果见[评审与证据索引](reports/README.md)、[性能记录](reports/bench.md)、[门禁记录](reports/gate-red-green.md)。
 
-规约入口：[AGENTS.md](AGENTS.md)、[OpenSpec](openspec/project.md)。本轮接口增量见 [问答与草稿接口](docs/assistant-api.md)。
+## 文档入口
 
-## 本机复测更新（2026-12-07）
-
-PostgreSQL 17.12 + pgvector 0.8.7 的独立测试库已运行完整 make check，退出 0，96 项不同测试通过（62 单元、34 集成）。见[环境、命令与证据](reports/local-postgres-20261207.md)。该结果不代替远端 CI、真实模型评测或真人复核。
-
-## 产品链路更新
-
-本轮新增设备管理、按天占用、版本化技能配置、逐轮排查、报修描述接续、可信 MCP 确认与结果核验、词面索引及浏览器闭环测试。配置与验证见[产品完善记录](docs/reviews/product-completion.md)、[接口说明](docs/assistant-api.md)。独立 MCP 接入时在 API 服务配置 `MCP_BASE_URL=http://mcp:8001/mcp` 和同一 `LABMATE_MCP_SERVICE_KEY`；密钥仅由服务端保存。没有配置时使用原受保护 HTTP 业务入口；显式配置后故障不会静默回退。
-
-
-## 第5/6/8/9课工程补充（2026-12-08）
-
-新增可配置智能体与技能导入/绑定、会话固定智能体、每轮路由与六条上下文、真实模型流式生成、MCP登记/发现/断开及有界只读工具循环、统一私有审计。旧会话兼容；预约/取消/报修仍需用户核对草稿确认。新增迁移0012～0014，前后端须一起更新。详见[配置与逐步测试](docs/runbooks/course-engineering.md)、[接口](docs/engineering-api.md)、[自审及当前证据](docs/reviews/course-engineering.md)。本节补充前文固定技能链的现状描述，新配置会话可以执行有界读工具循环。
-
-当前本地`make check`通过：116项不同Python测试、Vue类型/构建与会话策略；实际Chrome流程1项通过。独立Redis/真实worker验证了异步提交、停机恢复和重复投递，嵌入为测试替身。Python/npm当前依赖审计未报告公告；完整安全门禁因缺Git历史而阻塞。真实模型原矩阵两轮各24/30，新流式冒烟两轮各2/2，整体仍未通过AI04。真人复核、新表备份恢复和真实SEC08全链路仍待完成。尚未升级现有演示容器，不可写成课程全验收或已发布。
+- [项目报告](report.md)：六节项目说明、审核和复盘。
+- [仓库规则](AGENTS.md)、[项目规约](openspec/project.md)：开发约束与验收场景。
+- [业务接口](docs/assistant-api.md)、[智能体与工具接口](docs/engineering-api.md)：请求、授权与行为约定。
+- [权限三查](reports/risk-authz.md)、[并发三查](reports/risk-concurrency.md)、[事务三查](reports/risk-transaction.md)：判据与复跑方式。
