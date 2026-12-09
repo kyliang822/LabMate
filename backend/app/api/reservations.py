@@ -41,6 +41,11 @@ def create_router(authenticated):
     def reservations(limit: Limit = 30, actor=Depends(authenticated)):
         return {'items': service.list_reservations(actor, limit)}
 
+    @router.get('/reservations/alerts')
+    def reservation_alerts(response: Response, actor=Depends(authenticated)):
+        response.headers['Cache-Control'] = 'no-store'
+        return {'items': service.list_reservations(actor, 100, alerts=True)}
+
     @router.post('/reservations', status_code=201)
     def create(request: Request, response: Response, payload: ReservationInput, key: Key, actor=Depends(authenticated)):
         response.headers['Cache-Control'] = 'no-store'

@@ -9,6 +9,7 @@
 | [review-03.md](review-03.md) | 应用输入安全、错误脱敏和资源限制 |
 | [review-04.md](review-04.md) | 实际工作台交互、受限性能实验与七类核查 |
 | [review-05.md](review-05.md) | GitHub浏览器失败定位、问答初始化竞争与延迟回归 |
+| [review-06.md](review-06.md) | 人工确认模拟：停用设备不静默取消既有预约；仅讨论示例，不计为实际真人审核 |
 | [risk-concurrency.md](risk-concurrency.md) | 五项真实数据库并发专项 |
 | [risk-transaction.md](risk-transaction.md) | 五项真实数据库故障回滚专项 |
 | [risk-authz.md](risk-authz.md) | 五个实际演示账号的52项HTTP/SQL权限检查 |
@@ -22,4 +23,4 @@
 
 七类与七维核查见review-04。此次AI生成/修改的review、risk、索引、接续清单为可用的范围明确记录；权限探测脚本已通过静态检查和52项实际探测。openspec/changes/final-review-evidence/spec.md记录本次范围。不代签另一成员，不隐去独立验收义务。
 
-report.md按用户要求暂时删除；最终课程提交前恢复根目录正式报告。
+根目录正式报告已恢复：[report.md](../report.md)，按课程要求组织六节。[提交与演示步骤](report-submission.md)列出复跑环境、三分钟录屏顺序及需真人补充的内容；[门禁记录](gate-red-green.md)已补充核实的远端CI与Active规则，原始[规则和任务快照](evidence/report-github-verification.json)保留检查范围。当前必需审核人数为0，自动门禁不等于真人复核；报告新增内容尚需经新PR检查与审核。

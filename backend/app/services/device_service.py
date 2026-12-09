@@ -46,6 +46,10 @@ def write(actor, device_id, payload, key, request_id):
             return old
         if device_id is not None:
             detail(db, actor, device_id)
+        if device_id is not None and payload['state'] == 'available' and db.execute(
+                "SELECT 1 FROM work_orders WHERE device_id=%s AND lab_id=%s AND status IN ('pending','in_progress') LIMIT 1",
+                (device_id, actor['lab_id'])).fetchone():
+            raise HTTPException(409, 'device_has_unresolved_work_orders')
         if device_id is None:
             device_id = uuid4()
             db.execute('INSERT INTO devices(id,lab_id,name,available) VALUES (%s,%s,%s,%s)',
@@ -58,7 +62,7 @@ def write(actor, device_id, payload, key, request_id):
                        (payload['name'], payload['state'] == 'available', device_id, actor['lab_id']))
         db.execute('''INSERT INTO device_details(device_id,model,location,state) VALUES (%s,%s,%s,%s)
             ON CONFLICT(device_id) DO UPDATE SET model=excluded.model,location=excluded.location,
-            state=excluded.state,version=device_details.version+1''',
+            state=excluded.state,repair_managed=false,version=device_details.version+1''',
             (device_id,payload['model'],payload['location'],payload['state']))
         result = jsonable_encoder(detail(db, actor, device_id))
         db.execute('''INSERT INTO device_audit(device_id,lab_id,actor_id,request_id,operation,snapshot)

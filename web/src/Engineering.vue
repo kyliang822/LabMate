@@ -8,14 +8,13 @@ const readyMaterials=computed(()=>materials.value.filter(m=>m.ready))
 const toolList=ref<any[]>([]),toolServer=ref(''),error=ref(''),notice=ref(''),busy=ref(false),selected=ref(''),agentVersion=ref(1)
 const emptyAgent=()=>({name:'',role_prompt:'',enabled:true,skill_ids:[] as string[],material_ids:[] as string[]})
 const form=ref(emptyAgent())
-const defaultSkill='名称：设备使用指导\n适用条件：使用,操作,就绪\n启用：是\n工具：\n\n依据当前绑定资料回答，说明注意事项与出处。'
-const skillSource=ref(defaultSkill),selectedSkill=ref(''),skillVersion=ref(1)
+const skillSource=ref(''),selectedSkill=ref(''),skillVersion=ref(1)
 const commandKeys=new Map<string,string>()
 const server=ref({name:'lab-tools',url:'http://mcp:8001/mcp',secret_env:'LABMATE_MCP_SERVICE_KEY'})
 function usageText(value:unknown){return JSON.stringify(value)}
 function materialName(m:any){return (m.name||'未命名资料')+' · '+m.device_name+' · v'+m.version}
 function newAgent(){selected.value='';agentVersion.value=1;form.value=emptyAgent();notice.value='正在新增智能体，尚未绑定任何技能或资料。'}
-function newSkill(){selectedSkill.value='';skillVersion.value=1;skillSource.value=defaultSkill}
+function newSkill(){selectedSkill.value='';skillVersion.value=1;skillSource.value=''}
 async function load(){
  const [a,s,m,l]=await Promise.all([props.api('/agents'),props.api('/skills'),props.api('/materials?limit=100'),props.api('/audit')])
  agents.value=a.items;skills.value=s.items;materials.value=m.items;audit.value=l.items
@@ -40,7 +39,7 @@ async function saveAgent(){await run(async()=>{
  selected.value='';agentVersion.value=1;form.value=emptyAgent();editing.value='';await load();notice.value='已保存智能体“'+name+'”及其绑定。'
 })}
 async function chooseSkill(){if(!selectedSkill.value){newSkill();return}const s=skills.value.find(s=>s.id===selectedSkill.value);if(s){skillSource.value=s.source;skillVersion.value=s.version}}
-async function saveSkill(){await run(async()=>{
+async function saveSkill(){if(!skillSource.value.trim())return;await run(async()=>{
  await post('/skills'+(selectedSkill.value?'/'+selectedSkill.value:''),{source:skillSource.value,...(selectedSkill.value?{version:skillVersion.value}:{})},selectedSkill.value?'PUT':'POST')
  newSkill();editing.value='';await load();notice.value='技能已保存，未自动绑定到任何智能体。请在智能体中勾选后保存。'
 })}
@@ -69,7 +68,7 @@ onMounted(()=>run(load))
 <ul><li v-for="skill in skills" :key="skill.id">{{skill.name}} <button class="quiet" @click="selectedSkill=skill.id;chooseSkill();editing='skill'">编辑</button></li></ul>
 <ActionDialog v-if="editing==='skill'" :title="selectedSkill?'编辑技能':'新增技能'" :busy="busy" @close="editing=''">
 <label>选择本机技能文件<input type="file" accept=".txt,.md" :disabled="busy" @change="importSkill" /></label>
-<label>技能文件内容<textarea v-model="skillSource" maxlength="8000" :disabled="busy" /></label><button :disabled="busy" @click="saveSkill">保存技能</button>
+<label>技能文件内容<textarea v-model="skillSource" maxlength="8000" placeholder="请选择技能文件，或在此手动填写技能内容" :disabled="busy" /></label><button :disabled="busy || !skillSource.trim()" @click="saveSkill">保存技能</button>
 <button v-if="selectedSkill" :disabled="busy" class="quiet" @click="run(async()=>{await post('/skills/'+selectedSkill,undefined,'DELETE');newSkill();editing='';await load();form.skill_ids=form.skill_ids.filter(id=>skills.some(s=>s.id===id));notice='技能已删除并解除绑定。'})">删除所选技能并解除绑定</button>
 <p v-if="error" role="alert">{{error}}</p></ActionDialog>
 <ActionDialog v-if="editing==='agent'" :title="selected?'编辑智能体':'新增智能体'" :busy="busy" @close="editing=''">

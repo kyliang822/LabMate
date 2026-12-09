@@ -12,8 +12,8 @@ FIELDS = ('w.id AS work_order_id,w.device_id,w.user_id,w.symptom,w.troubleshooti
 NEXT = {'pending': 'in_progress', 'in_progress': 'resolved', 'resolved': 'closed'}
 
 
-def preview(db, actor, parameters):
-    device = db.execute('SELECT name FROM devices WHERE id=%s AND lab_id=%s AND NOT EXISTS (SELECT 1 FROM device_details WHERE device_id=devices.id AND deleted_at IS NOT NULL) FOR SHARE',
+def preview(db, actor, parameters, *, lock=False):
+    device = db.execute('SELECT name FROM devices WHERE id=%s AND lab_id=%s AND NOT EXISTS (SELECT 1 FROM device_details WHERE device_id=devices.id AND deleted_at IS NOT NULL) ' + ('FOR NO KEY UPDATE' if lock else 'FOR SHARE'),
                         (parameters['device_id'], actor['lab_id'])).fetchone()
     # A second statement sees tombstones committed while the device lock waited.
     if db.execute('SELECT 1 FROM device_details WHERE device_id=%s AND deleted_at IS NOT NULL',
@@ -32,14 +32,33 @@ def audit(db, actor, row, old_status, details, request_id, draft_id=None):
          old_status, row['status'], Jsonb(details)))
 
 
+def sync_device(db, actor, device_id, request_id):
+    from backend.app.services.device_service import detail
+    current = detail(db, actor, device_id)
+    unresolved = db.execute("SELECT 1 FROM work_orders WHERE lab_id=%s AND device_id=%s AND status IN ('pending','in_progress') LIMIT 1",
+                            (actor['lab_id'], device_id)).fetchone()
+    managed = db.execute('SELECT repair_managed FROM device_details WHERE device_id=%s', (device_id,)).fetchone()
+    if unresolved and current['available']:
+        db.execute("INSERT INTO device_details(device_id,state,repair_managed) VALUES (%s,'maintenance',true) ON CONFLICT(device_id) DO UPDATE SET state='maintenance',repair_managed=true,version=device_details.version+1", (device_id,))
+        db.execute('UPDATE devices SET available=false WHERE id=%s', (device_id,))
+    elif not unresolved and managed and managed['repair_managed']:
+        db.execute("UPDATE device_details SET state='available',repair_managed=false,version=version+1 WHERE device_id=%s", (device_id,))
+        db.execute('UPDATE devices SET available=true WHERE id=%s', (device_id,))
+    else:
+        return
+    db.execute("INSERT INTO device_audit(device_id,lab_id,actor_id,request_id,operation,snapshot) VALUES (%s,%s,%s,%s,'update',%s)",
+               (device_id, actor['lab_id'], actor['id'], request_id, Jsonb(jsonable_encoder(detail(db, actor, device_id)))))
+
+
 def apply_draft(db, actor, draft, request_id):
     parameters = draft['parameters']
-    preview(db, actor, parameters)
+    preview(db, actor, parameters, lock=True)
     row = db.execute(f'''INSERT INTO work_orders AS w
         (id,lab_id,device_id,user_id,symptom,troubleshooting) VALUES (%s,%s,%s,%s,%s,%s)
         RETURNING {FIELDS}''',
         (uuid4(), actor['lab_id'], parameters['device_id'], actor['id'],
          parameters['symptom'], parameters['troubleshooting'])).fetchone()
+    sync_device(db, actor, parameters['device_id'], request_id)
     audit(db, actor, row, None, {}, request_id, draft['id'])
     return row
 
@@ -79,6 +98,7 @@ def update(actor, order_id, payload, key, request_id):
         old = previous(db, actor, 'work_order.status', key, fingerprint)
         if old is not None:
             return old
+        db.execute('SELECT id FROM devices WHERE id=%s AND lab_id=%s FOR NO KEY UPDATE', (row['device_id'], actor['lab_id'])).fetchone()
         row = scoped(db, actor, order_id, lock=True)
         if row['version'] != payload['version']:
             raise HTTPException(409, 'work_order_version_conflict')
@@ -92,6 +112,7 @@ def update(actor, order_id, payload, key, request_id):
         result = db.execute(f'''UPDATE work_orders AS w SET status=%s,version=version+1,
             assignee_id=coalesce(assignee_id,%s) WHERE id=%s RETURNING {FIELDS}''',
             (status, actor['id'], order_id)).fetchone()
+        sync_device(db, actor, row['device_id'], request_id)
         detail_fields = {'in_progress': (), 'resolved': ('process', 'resolution'), 'closed': ('closing_note',)}
         audit(db, actor, result, row['status'], {field: payload[field] for field in detail_fields[status]}, request_id)
         reply = jsonable_encoder(result)

@@ -46,6 +46,7 @@ def booking(setup):
             db.execute('DELETE FROM reservation_commands WHERE lab_id=%s', (lab,))
             db.execute('DELETE FROM reservation_drafts WHERE lab_id=%s', (lab,))
             db.execute('DELETE FROM reservations WHERE lab_id=%s', (lab,))
+            db.execute('DELETE FROM device_audit WHERE lab_id=%s', (lab,))
             db.execute('DELETE FROM access_tokens WHERE user_id=ANY(%s)', ([owner, colleague],))
             db.execute('DELETE FROM app_users WHERE id=ANY(%s)', ([owner, colleague],))
             db.execute('DELETE FROM devices WHERE id=%s', (device,))

@@ -2,6 +2,20 @@
 
 所有接口使用 Bearer 用户身份；客户端不能指定 lab_id、user_id 或 role。错误体包含 code、message、request_id。
 
+## 预约生命周期与故障提醒
+
+工单设备联动（迁移0017）：确认报修后，原本可用的设备在同一事务内转为maintenance/available=false，并记录repair_managed托管标志、设备版本及审计。最后一个未解决工单转resolved后，若设备仍由报修托管则自动恢复available；多工单只解决一张时不能恢复。管理员显式编辑状态会清除托管标志，原先或随后手工停用/维修的设备不被工单自动恢复；未解决工单存在时管理员改可用返回409/device_has_unresolved_work_orders。解决、设备恢复及成功审计任一步失败全部回滚。旧未解决报修关联的当前可用设备在升级时转维修，手工停用数据保留。
+
+工单resolved/closed使用绿色状态标记。资料库仅在各条资料显示状态并定期刷新，不再显示底部处理进度区；本人失败任务可在条目内重试，重试失败保留同一幂等键，资料原文权限不变。升级需备份后执行 `docker compose up -d --build`，应用0017后同步更新API、MCP和web。
+
+`GET /api/v1/reservations` 保留原始 `status=active/cancelled`，新增服务端派生的 `display_status`：cancelled（已取消）优先；结束时间不晚于服务端当前时间为ended（已结束）；其余有效预约若设备停用或有pending/in_progress正式工单为affected（设备异常，预约受影响），否则active。GET不写预约表，已结束/受影响不意味着取消，也不释放未来已占用时段。
+
+`GET /api/v1/reservations/alerts` 要求登录，响应no-store；最多100条本实验室、本人、未结束且受影响预约。管理员也只收到自己的提醒；不返回报修内容、报修人或工单历史。工作台登录即查询、之后每30秒查询，失败显示更新失败；确认只在当前页面会话内记为已知晓，重新登录或刷新仍检查。离线用户下次登录收到提醒，不提供邮件或系统推送。若超过100条受影响预约，优先返回开始时间较晚的100条，完整管理列表仍按原上限查询。
+
+报修草稿不影响预约；真实用户确认后，未解决正式工单使新预约、已有预约草稿确认及空闲查询按不可用处理；工单resolved/closed后解除该故障影响，手工停用设备需管理员另行恢复。HTTP/MCP复用相同服务。故障发生前已成功的幂等操作重放仍返回原结果，不重复创建预约；客户端读取最新记录获得当前展示状态。
+
+升级：先备份，按现有Compose流程执行 `docker compose up -d --build`，migrate应用0016故障查询部分索引，再启动API/MCP；前端与后端须同步部署。预约历史无批量状态改写，通知不修改原预约或幂等记录。
+
 - `GET /api/v1/devices/{id}/availability?start_at=...&end_at=...`：有时区、有序半开区间，返回查询时可用性；跨实验室设备 404，非法时间 422。查询不保证提交成功。
 - `GET /api/v1/conversations?limit=20`：仅当前用户当前实验室，最多 50 条，时间倒序。
 - `POST /api/v1/conversations`：携带 Idempotency-Key，返回 conversation_id。

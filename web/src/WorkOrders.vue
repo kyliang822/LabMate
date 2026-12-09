@@ -118,7 +118,7 @@ onMounted(() => void run(async () => {
     <p v-if="!tickets.length && !busy">暂无工单。</p>
     <ul v-else>
       <li v-for="ticket in tickets" :key="ticket.work_order_id">
-        <strong>{{ ticket.device_name }}</strong> <span class="state">{{ labels[ticket.status] }}</span><p>{{ticket.symptom}}</p>
+        <strong>{{ ticket.device_name }}</strong> <span class="state" :class="{available:ticket.status==='resolved' || ticket.status==='closed'}">{{ labels[ticket.status] }}</span><p>{{ticket.symptom}}</p>
         <button class="quiet" :disabled="busy" @click="run(() => details(ticket.work_order_id))">查看工单</button>
       </li>
     </ul>

@@ -1,0 +1,130 @@
+{
+  "source": "GitHub connector GET; retrieved for report preparation, not a new test execution",
+  "repository": "kyliang822/LabMate",
+  "main_sha": "3f1919af2cdce2e4c7fdf62cb0f392ea1be732aa",
+  "ci": {
+    "head_sha": "729ea0cb6c5d448d0e32fcf32639980202a67a34",
+    "event": "pull_request",
+    "url": "https://github.com/kyliang822/LabMate/actions/runs/48138962360",
+    "conclusion": "success",
+    "jobs": [
+      {
+        "id": 147735004269,
+        "name": "postgres",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Run make check",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run make test-browser",
+            "conclusion": "success"
+          }
+        ]
+      },
+      {
+        "id": 147735004662,
+        "name": "images",
+        "conclusion": "success",
+        "steps": []
+      },
+      {
+        "id": 147735004895,
+        "name": "local",
+        "conclusion": "success",
+        "steps": [
+          {
+            "name": "Run make check-local",
+            "conclusion": "success"
+          },
+          {
+            "name": "Run dependency and secret checks",
+            "conclusion": "success"
+          }
+        ]
+      }
+    ]
+  },
+  "ruleset": {
+    "id": 29048718,
+    "name": "main-protection",
+    "target": "branch",
+    "source_type": "Repository",
+    "source": "kyliang822/LabMate",
+    "enforcement": "active",
+    "conditions": {
+      "ref_name": {
+        "exclude": [],
+        "include": [
+          "refs/heads/main"
+        ]
+      }
+    },
+    "rules": [
+      {
+        "type": "deletion"
+      },
+      {
+        "type": "non_fast_forward"
+      },
+      {
+        "type": "pull_request",
+        "parameters": {
+          "required_approving_review_count": 0,
+          "dismiss_stale_reviews_on_push": true,
+          "required_reviewers": [],
+          "require_code_owner_review": false,
+          "require_last_push_approval": false,
+          "required_review_thread_resolution": false,
+          "require_extra_approval_for_unattributed_changes": true,
+          "allowed_merge_methods": [
+            "merge",
+            "squash",
+            "rebase"
+          ]
+        }
+      },
+      {
+        "type": "required_status_checks",
+        "parameters": {
+          "strict_required_status_checks_policy": true,
+          "do_not_enforce_on_create": false,
+          "required_status_checks": [
+            {
+              "context": "local",
+              "integration_id": 15368
+            },
+            {
+              "context": "postgres",
+              "integration_id": 15368
+            },
+            {
+              "context": "images",
+              "integration_id": 15368
+            }
+          ]
+        }
+      }
+    ],
+    "node_id": "RRS_lACqUmVwb3NpdG9yec5Vn3-kzgG7P44",
+    "created_at": "2026-12-09T03:47:56.821+08:00",
+    "updated_at": "2026-12-09T03:47:56.900+08:00",
+    "bypass_actors": [],
+    "current_user_can_bypass": "never",
+    "_links": {
+      "self": {
+        "href": "https://api.github.com/repos/kyliang822/LabMate/rulesets/29048718"
+      },
+      "html": {
+        "href": "https://github.com/kyliang822/LabMate/rules/29048718"
+      }
+    }
+  },
+  "scope_notes": [
+    "CI result belongs to PR head; no claim of a separate run on merge SHA or later report edits.",
+    "Ruleset created after PR #1 merged; no retrospective claim it blocked that merge.",
+    "Required approving review count is 0. Human cross-review is not enforced by this ruleset.",
+    "Coverage percentage and performance threshold gates are not present in current Makefile."
+  ]
+}
