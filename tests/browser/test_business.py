@@ -134,8 +134,11 @@ def test_mobile_business_roundtrip(repair, endpoint, monkeypatch):  # noqa: F811
             with connect() as db:
                 assert db.execute("SELECT count(*) AS n FROM reservations WHERE lab_id=%s AND status='cancelled'",(lab,)).fetchone()['n']==1
                 assert db.execute("SELECT count(*) AS n FROM work_orders WHERE lab_id=%s AND status='closed'",(lab,)).fetchone()['n']==1
-                assert db.execute('SELECT count(*) AS n FROM reservation_audit WHERE lab_id=%s',(lab,)).fetchone()['n']==2
-                assert db.execute('SELECT count(*) AS n FROM device_audit WHERE lab_id=%s',(lab,)).fetchone()['n']==4
+                # Original create/cancel plus the owned booking used for the fault alert.
+                assert db.execute('SELECT count(*) AS n FROM reservation_audit WHERE lab_id=%s',(lab,)).fetchone()['n']==3
+                assert db.execute("SELECT count(*) AS n FROM reservations WHERE lab_id=%s AND status='active'",(lab,)).fetchone()['n']==1
+                assert db.execute("SELECT count(*) AS n FROM work_orders WHERE lab_id=%s AND status='pending'",(lab,)).fetchone()['n']==1
+                assert db.execute('SELECT count(*) AS n FROM device_audit WHERE lab_id=%s',(lab,)).fetchone()['n']==7
                 assert db.execute("SELECT count(*) AS n FROM conversation_turns t JOIN conversations c ON c.id=t.conversation_id WHERE c.lab_id=%s AND t.status='interrupted'",(lab,)).fetchone()['n']==1
         finally:
             server.should_exit=True

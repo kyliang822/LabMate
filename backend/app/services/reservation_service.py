@@ -24,7 +24,9 @@ def available_device(db, actor, device_id, *, for_booking=False):
         raise HTTPException(404, 'not_found')
     if not device:
         raise HTTPException(404, 'not_found')
-    if not device['available']:
+    unresolved = db.execute("SELECT 1 FROM work_orders WHERE device_id=%s AND lab_id=%s AND status IN ('pending','in_progress') LIMIT 1",
+                            (device_id, actor['lab_id'])).fetchone()
+    if not device['available'] or unresolved:
         raise HTTPException(409, 'device_unavailable')
     return device['name']
 
@@ -94,6 +96,9 @@ def devices(actor, limit, name=None, available=None):
 def availability(actor, device_id, start_at, end_at):
     with connect() as db:
         row = db.execute('''SELECT d.available AND NOT EXISTS (
+                SELECT 1 FROM work_orders w WHERE w.device_id=d.id AND w.lab_id=d.lab_id
+                AND w.status IN ('pending','in_progress')
+            ) AND NOT EXISTS (
                 SELECT 1 FROM reservations r WHERE r.device_id=d.id AND r.status='active'
                 AND tstzrange(r.start_at,r.end_at,'[)') && tstzrange(%s,%s,'[)')
             ) AS available FROM devices d WHERE d.id=%s AND d.lab_id=%s
@@ -104,10 +109,21 @@ def availability(actor, device_id, start_at, end_at):
         return {'device_id': device_id, 'start_at': start_at, 'end_at': end_at, **row}
 
 
-def list_reservations(actor, limit):
+def list_reservations(actor, limit, *, alerts=False):
     with connect() as db:
-        return db.execute(f'''SELECT {FIELDS},d.name AS device_name
+        return db.execute(f"""WITH scoped AS (
+            SELECT {FIELDS},d.name AS device_name,
+                (NOT d.available OR EXISTS (
+                    SELECT 1 FROM work_orders w WHERE w.device_id=r.device_id AND w.lab_id=r.lab_id
+                    AND w.status IN ('pending','in_progress')
+                )) AS device_affected
             FROM reservations r JOIN devices d ON d.id=r.device_id
             WHERE r.lab_id=%s AND (r.user_id=%s OR %s)
-            ORDER BY r.start_at DESC,r.id DESC LIMIT %s''',
-            (actor['lab_id'], actor['id'], actor['role'] == 'admin', limit)).fetchall()
+        ), labelled AS (
+            SELECT *, CASE WHEN status='cancelled' THEN 'cancelled'
+                WHEN end_at<=now() THEN 'ended'
+                WHEN device_affected THEN 'affected' ELSE 'active' END AS display_status
+            FROM scoped
+        ) SELECT * FROM labelled WHERE (NOT %s OR display_status='affected')
+        ORDER BY start_at DESC,reservation_id DESC LIMIT %s""",
+            (actor['lab_id'], actor['id'], actor['role'] == 'admin' and not alerts, alerts, limit)).fetchall()

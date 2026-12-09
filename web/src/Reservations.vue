@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import ActionDialog from "./ActionDialog.vue"
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 
 type Device = {device_id: string; name: string; available: boolean}
-type Booking = {reservation_id: string; device_id: string; device_name: string; start_at: string; end_at: string; status: string}
+type Booking = {reservation_id: string; device_id: string; device_name: string; start_at: string; end_at: string; status: string; display_status?: string}
 type Draft = {
   draft_id: string; confirmation_token: string; expires_at: string; operation: 'create' | 'cancel'
   preview: {device_name: string; start_at: string; end_at: string; reason?: string}
@@ -94,7 +94,15 @@ async function confirm() {
   })
 }
 
-onMounted(() => void run(refresh))
+let refreshTimer: ReturnType<typeof setTimeout> | undefined
+let mounted = true
+async function pollBookings() {
+  await run(refresh)
+  if (mounted) refreshTimer = setTimeout(pollBookings, 30000)
+}
+onMounted(() => void pollBookings())
+onUnmounted(() => { mounted = false; clearTimeout(refreshTimer) })
+const bookingLabels: Record<string, string> = {active:'有效', cancelled:'已取消', ended:'已结束', affected:'设备异常，预约受影响'}
 </script>
 
 <template>
@@ -151,7 +159,8 @@ onMounted(() => void run(refresh))
 
       <ul v-if="bookings.length">
         <li v-for="item in bookings" :key="item.reservation_id">
-          <strong>{{item.device_name}}</strong> <span class="state" :class="{available:item.status==='active'}">{{item.status === 'active' ? '有效' : '已取消'}}</span><p>{{ display(item.start_at) }} – {{ display(item.end_at) }}</p>
+          <strong>{{item.device_name}}</strong> <span class="state" :class="{available:(item.display_status || item.status)==='active'}">{{bookingLabels[item.display_status || item.status] || item.status}}</span><p>{{ display(item.start_at) }} – {{ display(item.end_at) }}</p>
+          <p v-if="item.display_status==='affected'" role="status">设备有未解决报修或已停用，请暂停使用并联系管理员。预约尚未自动取消。</p>
           <button v-if="item.status === 'active' && new Date(item.start_at).getTime() > Date.now()"
             class="quiet" :disabled="busy" @click="cancelling=item;reason='';error='';status=''">取消</button>
         </li>

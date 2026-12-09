@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import ActionDialog from "./ActionDialog.vue"
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
 const props=defineProps<{api:(path:string,options?:RequestInit)=>Promise<any>;admin:boolean;token:string}>()
-const emit=defineEmits<{unauthorized:[expectedToken:string];upload:[];removed:[taskId:string];track:[id:string]}>()
+const emit=defineEmits<{unauthorized:[expectedToken:string];upload:[];removed:[taskId:string]}>()
 const items=ref<any[]>([]),busy=ref(false),error=ref('')
 const labels:Record<string,string>={queued:'排队中',processing:'处理中',ready:'已就绪',failed:'失败'}
 async function refresh(){busy.value=true;error.value='';try{items.value=(await props.api('/materials?limit=100')).items}catch(e){error.value=String(e)}finally{busy.value=false}}
@@ -26,7 +26,16 @@ async function remove(){
    await refresh()
  }catch(e){error.value=String(e)}finally{busy.value=false}
 }
-onMounted(refresh)
+let alive=true, timer:ReturnType<typeof setTimeout>|undefined
+async function poll(){await refresh();if(alive)timer=setTimeout(poll,5000)}
+const retryKeys=new Map<string,string>()
+async function retry(m:any){
+ busy.value=true;error.value=''
+ try{if(!retryKeys.has(m.task_id))retryKeys.set(m.task_id,crypto.randomUUID());await props.api('/tasks/'+m.task_id+'/retry',{method:'POST',headers:{'Idempotency-Key':retryKeys.get(m.task_id)!}});retryKeys.delete(m.task_id);await refresh()}
+ catch(e){error.value=String(e)}finally{busy.value=false}
+}
+onMounted(()=>void poll())
+onUnmounted(()=>{alive=false;clearTimeout(timer)})
 </script>
 <template>
 <section id="materials" aria-label="资料目录">
@@ -39,7 +48,7 @@ onMounted(refresh)
 <details v-if="m.preview"><summary>查看已就绪资料摘要</summary><p class="preview">{{m.preview}}</p></details>
 <button v-if="m.ready" :disabled="busy" class="quiet" @click="download(m)">下载资料原文 v{{m.version}}</button>
 <button v-if="admin" class="quiet" @click="removing=m;error=''">删除</button>
-<button v-if="admin && m.own_task && m.status!=='ready'" class="quiet" @click="emit('track',m.task_id)">查看处理进度</button>
+<button v-if="admin && m.own_task && m.status==='failed'" :disabled="busy" class="quiet" @click="retry(m)">重试处理</button>
 </li></ul>
 <ActionDialog v-if="removing" title="删除资料" :busy="busy" @close="removing=undefined">
 <p>删除《{{removing.latest_name||removing.name||'未命名资料'}}》后，新问答将无法检索它。历史出处仍可按权限核对。</p>

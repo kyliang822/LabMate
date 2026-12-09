@@ -5,6 +5,7 @@ import Devices from './Devices.vue'
 import Engineering from './Engineering.vue'
 import Materials from './Materials.vue'
 import { invalidatesSession, SESSION_EXPIRED } from './apiSession'
+import ReservationAlerts from './ReservationAlerts.vue'
 import Reservations from './Reservations.vue'
 import WorkOrders from './WorkOrders.vue'
 import QuestionAnswer from './QuestionAnswer.vue'
@@ -18,9 +19,8 @@ const materialsVersion = ref(0)
 const uploadDevice = ref(''), uploadDevices = ref<{device_id: string; name: string}[]>([])
 const username = ref(''), password = ref('')
 const busy = ref(false), error = ref(''), watching = ref(false)
-const labels: Record<string, string> = { queued: '排队中', processing: '处理中', ready: '已就绪', failed: '失败' }
 let timer: ReturnType<typeof setTimeout> | undefined
-let uploadKey = crypto.randomUUID(), retryKey = crypto.randomUUID()
+let uploadKey = crypto.randomUUID()
 function stop() { watching.value = false; clearTimeout(timer) }
 function uploadScopeChanged() { uploadKey = crypto.randomUUID() }
 function changed(event: Event) {
@@ -69,15 +69,7 @@ async function submit() {
     const form = new FormData(); form.append('file', file.value)
     if (uploadDevice.value) form.append('device_id', uploadDevice.value)
     const data = await api('/materials', { method: 'POST', headers: { 'Idempotency-Key': uploadKey }, body: form })
-    uploading.value=false; file.value=null; taskId.value = data.task_id; task.value = null; retryKey = crypto.randomUUID(); materialsVersion.value++; watch()
-  } catch (e) { error.value = String(e) } finally { busy.value = false }
-}
-async function retry() {
-  busy.value = true; error.value = ''
-  try {
-    await api('/tasks/' + encodeURIComponent(taskId.value) + '/retry', {
-      method: 'POST', headers: { 'Idempotency-Key': retryKey } })
-    retryKey = crypto.randomUUID(); watch()
+    uploading.value=false; file.value=null; taskId.value = data.task_id; task.value = null; materialsVersion.value++; watch()
   } catch (e) { error.value = String(e) } finally { busy.value = false }
 }
 async function login() {
@@ -166,23 +158,17 @@ onUnmounted(stop)
       <div v-for="group in ['实验室资源','日常工作']" :key="group"><small>{{group}}</small>
         <button v-for="page in pages.filter(p=>p.group===group)" :key="page.id" :aria-current="active===page.id?'page':undefined" @click="navigate(page.id)"><span aria-hidden="true">{{page.icon}}</span>{{page.name}}</button>
       </div></nav><div class="account"><strong>{{username}}</strong><small>{{actor.role==='admin'?'实验室管理员':'实验室成员'}}</small><button @click="signOut" :disabled="busy">退出登录</button></div></aside>
-    <main class="content"><header>实验室工作台 <span>/</span> {{pages.find(p=>p.id===active)?.name}}</header>
+    <main class="content"><ReservationAlerts :key="token" :api="api" /><header>实验室工作台 <span>/</span> {{pages.find(p=>p.id===active)?.name}}</header>
     <Devices v-if="active === 'devices'" :key="token + '-devices'" :api="api" :admin="actor.role === 'admin'" @changed="catalogChanged" />
     <div v-if="active === 'materials'">
-    <Materials v-if="token && actor" :key="token + '-materials-' + materialsVersion" :api="api" :admin="actor.role==='admin'" @upload="uploading=true;file=null;uploadDevice='';error=''" @removed="clearProgress" @track="taskId=$event;task=null;watch()" :token="token" @unauthorized="expireSession" />
+    <Materials v-if="token && actor" :key="token + '-materials-' + materialsVersion" :api="api" :admin="actor.role==='admin'" @upload="uploading=true;file=null;uploadDevice='';error=''" @removed="clearProgress" :token="token" @unauthorized="expireSession" />
     <ActionDialog v-if="uploading && actor.role==='admin'" title="上传资料" :busy="busy" @close="uploading=false">
       <p>支持UTF-8 TXT、Markdown、可提取文本的PDF，最大20 MiB。请只使用允许上传的虚构演示资料。</p>
       <label>资料适用设备<select v-model="uploadDevice" :disabled="busy" @change="uploadScopeChanged"><option value="">实验室通用资料</option><option v-for="item in uploadDevices" :key="item.device_id" :value="item.device_id">{{ item.name }}</option></select></label>
       <label>选择文件<input type="file" accept=".txt,.md,.pdf" :disabled="busy" @change="changed" /></label>
       <button :disabled="busy || !file || !token" @click="submit">{{ busy ? '提交中…' : '提交处理' }}</button>
       <p v-if="error" role="alert">{{error}}</p></ActionDialog>
-    <section v-if="taskId && actor.role === 'admin'"><h2>资料处理进度</h2>
 
-      <p v-if="watching">正在更新处理进度…</p>
-      <dl v-if="task"><dt>当前状态</dt><dd>{{ labels[task.status] ?? task.status }}</dd><dt>处理阶段</dt><dd>{{ task.stage }}</dd><dt>领取 / 自动重试</dt><dd>{{ task.attempts }} / {{ task.retries }}</dd><dt v-if="task.error_code">错误</dt><dd v-if="task.error_code">{{ task.error_code }}</dd></dl>
-      <button v-if="task?.status === 'failed'" :disabled="busy" @click="retry">原因修正后重试</button>
-      <p v-else-if="!task && !watching">暂无查询结果。</p>
-    </section>
 
     </div>
     <Engineering v-if="active === 'engineering'" :key="token + '-engineering'" :api="api" :admin="actor.role === 'admin'" />

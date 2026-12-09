@@ -56,11 +56,13 @@ def test_device_delete_association_block_and_history(repair):  # noqa: F811
     with connect() as db:
         db.execute("UPDATE reservations SET status='cancelled' WHERE id=%s",(booking_result['reservation_id'],))
     order=ticket(request,device)
+    path=f"/devices/{device}?version={request('GET',f'/devices/{device}').json()['version']}"
     blocked=request('DELETE',path,who='admin',key='has-order')
     assert blocked.status_code==409 and blocked.json()['code']=='device_has_open_work_orders'
     assert patch(request,order,1,'in_progress').status_code==200
     assert patch(request,order,2,'resolved',process='fixture',resolution='fixture resolved').status_code==200
     assert patch(request,order,3,'closed',closing_note='fixture verified').status_code==200
+    path=f"/devices/{device}?version={request('GET',f'/devices/{device}').json()['version']}"
     assert request('DELETE',path,who='admin',key='after-close').status_code==200
     assert request('GET',order).json()['status']=='closed'
     assert request('GET','/reservations').json()['items'][0]['reservation_id']==booking_result['reservation_id']
